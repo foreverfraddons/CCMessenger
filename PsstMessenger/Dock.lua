@@ -10,7 +10,7 @@
 local _, own = ...
 local S = own.S
 if not S then return end
-if S.ModuleRev then S:ModuleRev("MessengerDock", 7) end
+if S.ModuleRev then S:ModuleRev("MessengerDock", 8) end
 local UI, K, A, P = own.UI, own.K, own.A, own.P
 local D = {}
 own.D = D
@@ -77,12 +77,21 @@ D.Follow = follow
 local layerOf = {}
 D.LAYER, D.LAYER_LEVEL = "LOW", 20
 function D.SyncLayer()
+  local changed
   for _, fr in ipairs({ D.bar, PU() and PU().headsBox }) do
     if fr and fr.SetFrameStrata and layerOf[fr] ~= true then
       layerOf[fr] = true
       fr:SetFrameStrata(D.LAYER)
       fr:SetFrameLevel(D.LAYER_LEVEL)
+      changed = true
     end
+  end
+  -- (2.1.3) re-levelling the bar re-levels its children: put the unread badges back above the tab
+  -- and the envelope (the envelope's badge was half under the Messages tab)
+  if changed and D.tab and D.inboxBtn then
+    local top = math.max(D.tab:GetFrameLevel() or 0, D.inboxBtn:GetFrameLevel() or 0)
+    D.tab.badge:SetFrameLevel(top + 4)
+    D.inboxBtn.badge:SetFrameLevel(top + 5)
   end
 end
 local acc = 0

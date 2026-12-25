@@ -4,7 +4,7 @@
 local _, own = ...
 local S = own.S          -- Command Center's S when it is installed, the Messenger's own otherwise
 if not S then return end  -- an older Command Center with the Messenger built in is running it (see Host.lua)
-if S.ModuleRev then S:ModuleRev("MessengerPrefs", 10) end
+if S.ModuleRev then S:ModuleRev("MessengerPrefs", 11) end
 local UI = own.UI          -- the Messenger's own UI kit (UI.lua), also inside Command Center
 
 S.MSG_PRESETS = {
@@ -292,6 +292,12 @@ function S:BuildMessengerSettings(parent, width)
   reset:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, y + 2)
   f.reset = reset
   y = y - 40
+  -- (2.1.3) archived chats (drag a chat left in your inbox): restore or delete them here
+  f.archBtn = UI:Button(f, "Archived chats", 150, 22, function() S:ShowArchivedChats() end,
+    "Chats you archived (dragged left, or right-click > Archive). Each one is deleted for good 7 days after you archive it; a new message brings it back.")
+  f.archBtn:SetPoint("TOPLEFT", 0, y)
+  f.archNote = UI:Text(f, "", "small"); f.archNote:SetPoint("LEFT", f.archBtn, "RIGHT", 10, 0); f.archNote:SetWidth(width - 170); f.archNote:SetWordWrap(true)
+  y = y - 34
   f:SetHeight(-y)
 
   function f:Refresh()
@@ -317,6 +323,11 @@ function S:BuildMessengerSettings(parent, width)
     self.people:SetText("|cffffd100Per person:|r " .. (#list > 0 and table.concat(list, ", ") or
       "|cff888888none - use the gear at the top of a chat to set them for one person.|r"))
     self.reset:SetShown(#list > 0)
+    if self.archBtn then
+      local n = S.ArchivedConversations and #S:ArchivedConversations() or 0
+      self.archBtn:SetText(n > 0 and ("Archived chats (" .. n .. ")") or "Archived chats")
+      self.archNote:SetText("|cff888888Drag a chat to the left in your inbox to archive it. Archived chats are deleted for good after " .. (S.ARCHIVE_DAYS or 7) .. " days.|r")
+    end
   end
   f:SetScript("OnShow", function(self) self:Refresh() end)
   S:Listen("MSGR_STYLE", function() if f:IsVisible() then f:Refresh() end end)
@@ -326,12 +337,70 @@ end
 
 function S:ShowMessengerSettings()
   if not prefsWin then
-    prefsWin = UI:Window("CC_MessengerSettings", "Psst! settings", 500, 596)
+    prefsWin = UI:Window("CC_MessengerSettings", "Psst! settings", 500, 630)
     prefsWin.body = S:BuildMessengerSettings(prefsWin, 450)
     prefsWin.body:SetPoint("TOPLEFT", 26, -40)
   end
   prefsWin:Show(); prefsWin:Raise()
   prefsWin.body:Refresh()
+end
+
+---------------------------------------------------------------------------
+-- (2.1.3) Archived chats: a list with Restore / Delete now, and how many days each has left
+---------------------------------------------------------------------------
+local archWin
+local ROW_H = 40
+function S:ShowArchivedChats()
+  if not archWin then
+    archWin = UI:Window("CCMsgr_Archive", "Archived chats", 440, 420)
+    local note = UI:Text(archWin, "Chats you archived. Each one is deleted for good " .. (S.ARCHIVE_DAYS or 7) .. " days after you archived it. A new message from them brings the chat back to your inbox.", "small")
+    note:SetPoint("TOPLEFT", 20, -40); note:SetPoint("RIGHT", -20, 0); note:SetWordWrap(true); note:SetJustifyH("LEFT")
+    archWin.note = note
+    local sf, child = UI:Scroll(archWin, 410, 300)
+    sf:SetPoint("TOPLEFT", 16, -82)
+    archWin.sf, archWin.child, archWin.rows = sf, child, {}
+    archWin.empty = UI:Text(archWin, "|cff888888Nothing archived. Drag a chat to the left in your inbox to archive it.|r", "normal")
+    archWin.empty:SetPoint("TOP", sf, "TOP", 0, -40); archWin.empty:SetWidth(360); archWin.empty:SetWordWrap(true)
+    function archWin:Render()
+      local list = S:ArchivedConversations()
+      for _, r in ipairs(self.rows) do r:Hide() end
+      for i, e in ipairs(list) do
+        local r = self.rows[i]
+        if not r then
+          r = CreateFrame("Frame", nil, self.child)
+          r:SetHeight(ROW_H)
+          r.line = r:CreateTexture(nil, "BACKGROUND"); r.line:SetHeight(1); r.line:SetPoint("BOTTOMLEFT"); r.line:SetPoint("BOTTOMRIGHT"); r.line:SetColorTexture(1, 1, 1, 0.06)
+          r.av = r:CreateTexture(nil, "ARTWORK"); r.av:SetSize(28, 28); r.av:SetPoint("LEFT", 4, 0)
+          r.name = UI:Text(r, "", "normal"); r.name:SetPoint("TOPLEFT", r.av, "TOPRIGHT", 8, 0); r.name:SetWidth(170); r.name:SetWordWrap(false); r.name:SetJustifyH("LEFT")
+          r.left = UI:Text(r, "", "small"); r.left:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -2); r.left:SetWidth(190); r.left:SetWordWrap(false); r.left:SetJustifyH("LEFT")
+          r.del = UI:Button(r, "Delete now", 82, 22, function(b)
+            local who = b:GetParent().who
+            UI:Confirm("Delete your chat with " .. (S.DisplayName and S.DisplayName(who) or S.Short(who)) .. " for good?\n|cff888888Every message is wiped (only on this computer).|r", function()
+              S:DeleteArchived(who, b:GetParent().key); archWin:Render()
+            end, "Delete")
+          end)
+          r.del:SetPoint("RIGHT", -2, 0)
+          r.res = UI:PrimaryButton(r, "Restore", 72, 22, function(b) S:RestoreConversation(b:GetParent().who, b:GetParent().key); archWin:Render() end)
+          r.res:SetPoint("RIGHT", r.del, "LEFT", -6, 0)
+          self.rows[i] = r
+        end
+        r.who, r.key = e.name, e.key
+        r:ClearAllPoints(); r:SetPoint("TOPLEFT", 0, -(i - 1) * ROW_H); r:SetPoint("RIGHT", self.child, "RIGHT", 0, 0)
+        if S.MsgSetAvatar then S.MsgSetAvatar(r.av, e.name) end
+        r.name:SetText(S.ColorName and S:ColorName(e.name) or (S.Short(e.name) or "?"))
+        local days = e.daysLeft or 0
+        local whose = (e.char and S.me and e.char ~= (S.MsgName and S.MsgName(S.me))) and (" - on " .. tostring(e.char)) or ""
+        r.left:SetText("|cff888888" .. (days <= 0 and "deleted soon" or (days == 1 and "deleted in 1 day" or ("deleted in " .. days .. " days"))) .. whose .. "|r")
+        r:Show()
+      end
+      self.child:SetHeight(math.max(10, #list * ROW_H))
+      self.empty:SetShown(#list == 0)
+    end
+    archWin:SetScript("OnShow", function(self) self:Render() end)
+    S:Listen("MSGR_DATA", function() if archWin:IsShown() then archWin:Render() end; if prefsWin and prefsWin:IsShown() then prefsWin.body:Refresh() end end)
+  end
+  archWin:Show(); archWin:Raise()
+  archWin:Render()
 end
 
 ---------------------------------------------------------------------------

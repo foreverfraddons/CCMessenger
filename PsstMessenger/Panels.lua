@@ -7,7 +7,7 @@
 local _, own = ...
 local S = own.S
 if not S then return end
-if S.ModuleRev then S:ModuleRev("MessengerPanels", 6) end
+if S.ModuleRev then S:ModuleRev("MessengerPanels", 7) end
 local UI, K, A = own.UI, own.K, own.A
 local P = {}
 own.P = P
@@ -734,4 +734,93 @@ function P.ChatSettings(parent, opts)
   function f:SetPerson(who) self.who = who; self:Layout(); self:Refresh() end
   S:Listen("MSGR_STYLE", function() if f.who and f:IsVisible() then f:Refresh() end end)
   return f
+end
+
+---------------------------------------------------------------------------
+-- (2.1.3) Swipe left to archive: drag a chat row to the left. Past a third of its width (or 80 px)
+-- it slides away and the chat goes to the archive (S:ArchiveConversation); less, and it springs back.
+-- opts.fill(row, on) paints the row solid while it's dragged (rows are see-through otherwise);
+-- opts.done(who) runs when the swipe is over (who = the archived chat, or nil if it sprang back):
+-- re-draw the list then. While a swipe runs, P.swiping > 0 and the lists hold their re-draws
+-- (a refresh hides every row, which would cancel the swipe). row.swipedAt: ignore the click that
+-- may come with the mouse-up.
+---------------------------------------------------------------------------
+P.swiping = 0
+function P.JustSwiped(r) return r.swipedAt and GetTime and (GetTime() - r.swipedAt) < 0.35 end
+function P.Swipe(r, opts)
+  opts = opts or {}
+  local A = own.A
+  r:RegisterForDrag("LeftButton")
+  local under
+  local function cursorX(fr) local x = GetCursorPosition(); return x / ((fr:GetEffectiveScale() or 1)) end
+  local function place(fr, dx)
+    fr:ClearAllPoints()
+    for _, p in ipairs(fr.swipe.pts) do fr:SetPoint(p[1], p[2], p[3], (p[4] or 0) + dx, p[5] or 0) end
+  end
+  local function finish(fr, who)
+    local was = fr.swipe ~= nil
+    if fr.swipe then
+      fr:ClearAllPoints()
+      for _, p in ipairs(fr.swipe.pts) do fr:SetPoint(p[1], p[2], p[3], p[4] or 0, p[5] or 0) end
+    end
+    fr.swipe = nil
+    if under then under:Hide() end
+    if opts.fill then opts.fill(fr, false) end
+    if was then
+      P.swiping = math.max(0, (P.swiping or 1) - 1)
+      if opts.done then pcall(opts.done, who) end
+    end
+  end
+  local function threshold(fr) return math.min(80, (fr:GetWidth() or 240) * 0.34) end
+  r:SetScript("OnDragStart", function(self)
+    if not self.who or self.swipe then return end
+    if not under then
+      under = CreateFrame("Frame", nil, self:GetParent())
+      under.fill = under:CreateTexture(nil, "BACKGROUND"); under.fill:SetAllPoints()
+      under.icon = under:CreateTexture(nil, "ARTWORK"); under.icon:SetSize(14, 14); under.icon:SetPoint("RIGHT", -12, 0)
+      K.Tex(under.icon, UI.MEDIA .. "UI\\i_down")
+      under.fs = K.Text(under, 12); under.fs:SetPoint("RIGHT", under.icon, "LEFT", -6, 0); under.fs:SetText("Archive")
+    end
+    local C = K.C()
+    self.swipe = { x0 = cursorX(self), dx = 0, pts = {}, who = self.who }
+    P.swiping = (P.swiping or 0) + 1
+    for i = 1, (self:GetNumPoints() or 0) do self.swipe.pts[i] = { self:GetPoint(i) } end
+    under:ClearAllPoints()
+    for _, p in ipairs(self.swipe.pts) do under:SetPoint(p[1], p[2], p[3], p[4] or 0, p[5] or 0) end
+    under:SetHeight(self:GetHeight() or 48)
+    under:SetFrameLevel(math.max(0, (self:GetFrameLevel() or 1) - 1))
+    under.fill:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 0.16)
+    K.Color(under.fs, C.muted); under.icon:SetVertexColor(C.muted[1], C.muted[2], C.muted[3], 1)
+    under:Show()
+    if opts.fill then opts.fill(self, true) end
+    GameTooltip:Hide()
+    self:SetScript("OnUpdate", function(fr)
+      if not fr.swipe then fr:SetScript("OnUpdate", nil) return end
+      local dx = math.min(0, cursorX(fr) - fr.swipe.x0)
+      fr.swipe.dx = dx
+      place(fr, dx)
+      local past = -dx >= threshold(fr)
+      local c = past and C.accent or C.muted
+      K.Color(under.fs, c); under.icon:SetVertexColor(c[1], c[2], c[3], 1)
+      under.fill:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], past and 0.32 or 0.16)
+    end)
+  end)
+  r:SetScript("OnDragStop", function(self)
+    self:SetScript("OnUpdate", nil)
+    self.swipedAt = GetTime and GetTime() or 0
+    local sw = self.swipe
+    if not sw then return end
+    local dx, w = sw.dx or 0, self:GetWidth() or 240
+    if -dx >= threshold(self) then
+      -- slide the rest of the way out, then archive
+      A.Tween(self, "swipe", A.Dur(0.16), function(p) if self.swipe then place(self, dx + (-(w + 20) - dx) * p) end end, function()
+        local who = sw.who
+        if S.ArchiveConversation then S:ArchiveConversation(who) end
+        finish(self, who)
+      end)
+    else
+      A.Tween(self, "swipe", A.Dur(0.14), function(p) if self.swipe then place(self, dx * (1 - p)) end end, function() finish(self, nil) end)
+    end
+  end)
+  r:HookScript("OnHide", function(self) self:SetScript("OnUpdate", nil); if self.swipe then A.Stop(self, "swipe"); finish(self) end end)
 end

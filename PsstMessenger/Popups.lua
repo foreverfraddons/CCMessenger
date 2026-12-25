@@ -6,7 +6,7 @@
 local _, own = ...
 local S = own.S
 if not S then return end
-if S.ModuleRev then S:ModuleRev("MessengerPopups", 8) end
+if S.ModuleRev then S:ModuleRev("MessengerPopups", 9) end
 local UI, K, A, P = own.UI, own.K, own.A, own.P
 local PU = { wins = {}, order = {}, heads = {} }
 own.PU = PU
@@ -596,13 +596,32 @@ local function inboxRow(i)
   r.dot = r:CreateTexture(nil, "OVERLAY"); r.dot:SetSize(10, 10); r.dot:SetPoint("RIGHT", -10, -6); K.Tex(r.dot, UI.MEDIA .. "UI\\disc")
   r:SetScript("OnEnter", function(self) local c = K.C().sel; self.hl:SetColorTexture(c[1], c[2], c[3], 1) end)
   r:SetScript("OnLeave", function(self) self.hl:SetColorTexture(1, 1, 1, 0) end)
-  r:SetScript("OnClick", function(self) if self.who then PU.Open(self.who, { focus = true }) end end)
+  r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  r:SetScript("OnClick", function(self, btn)
+    if not self.who then return end
+    if btn == "RightButton" then
+      local who = self.who
+      UI:Menu(nil, {
+        { text = short(who), title = true },
+        { text = "Open", func = function() PU.Open(who, { focus = true }) end },
+        { text = "Archive (or drag it left)", func = function() if S.ArchiveConversation then S:ArchiveConversation(who) end; PU.RenderInbox() end },
+      })
+    elseif not (own.P and own.P.JustSwiped and own.P.JustSwiped(self)) then PU.Open(self.who, { focus = true }) end
+  end)
+  -- (2.1.3) drag left to archive
+  if own.P and own.P.Swipe then
+    own.P.Swipe(r, {
+      fill = function(row, on) local c = K.C().sel; row.hl:SetColorTexture(c[1], c[2], c[3], on and 1 or 0) end,
+      done = function() PU.RenderInbox() end,
+    })
+  end
   f.rows[i] = r
   return r
 end
 function PU.RenderInbox()
   local f = PU.inbox
   if not f then return end
+  if own.P and (own.P.swiping or 0) > 0 then return end   -- (2.1.3) after the swipe (its done re-draws)
   for _, r in ipairs(f.rows) do r:Hide() end
   if f.strip then f.strip:Render() end
   local q = (f.search.edit:GetText() or ""):lower()

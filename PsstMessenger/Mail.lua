@@ -3,7 +3,7 @@
 local _, own = ...
 local S = own.S          -- Command Center's S when it is installed, the Messenger's own otherwise
 if not S then return end  -- an older Command Center with the Messenger built in is running it (see Host.lua)
-if S.ModuleRev then S:ModuleRev("Messenger", 12) end
+if S.ModuleRev then S:ModuleRev("Messenger", 13) end
 local UI = own.UI          -- the Messenger's own UI kit (UI.lua), also inside Command Center
 
 -- One spelling per person. WoW Forever names have two parts ("Saphira Oakhallow") and the
@@ -1300,6 +1300,7 @@ function S:DeleteConversation(name)
   local c = S:Conversation(main)
   local last = c and c.last
   hiddenTable()[hkey(main)] = { id = last and (last.id or last._key) or "", t = S.now() }
+  if S.MsgDropArchive then S.MsgDropArchive(main) end   -- (2.1.3) a plain remove ends an archive
   refreshSoon()
 end
 function S:UnhideConversation(name)
@@ -1307,6 +1308,7 @@ function S:UnhideConversation(name)
   S.MsgInvalidate()
   local main = S.MainOf and S.MainOf(name) or name
   hiddenTable()[hkey(main)] = nil
+  if S.MsgDropArchive then S.MsgDropArchive(main) end   -- (2.1.3) opened again: not archived any more
 end
 -- clearing really forgets the whispers (they only live on this computer)
 function S:ClearConversation(name)
@@ -1320,6 +1322,124 @@ function S:ClearConversation(name)
   end
   refreshSoon()
 end
+
+---------------------------------------------------------------------------
+-- (2.1.3) Archive: drag a chat left (or right-click > Archive). It leaves the inbox like
+-- "Remove from inbox" (a new message brings it back, and then it isn't archived any more), and
+-- after 7 days it's wiped for good. Settings > Archived chats: restore or delete now.
+-- g.msgArchive[key] = { name = main, at = when, char = the character whose chat it is }
+---------------------------------------------------------------------------
+S.ARCHIVE_DAYS = 7
+-- g.msgArchive["<character>|<name key>"] = { name = main, at = when, char = character,
+--   hid = the hidden mark's id when archived (still archived only while it's the same),
+--   keys = { whisper-log names wiped at the end } }  (review 2.1.3: no wiping a chat that came back)
+local function archiveTable()
+  local g = S.db.global
+  g.msgArchive = type(g.msgArchive) == "table" and g.msgArchive or {}
+  return g.msgArchive
+end
+local function akey(char, name) return tostring(char or "?") .. "|" .. hkey(name) end
+-- still archived: still hidden with the very mark it got when archived (no newer message, not
+-- opened again, not removed again)
+local function stillArchived(e)
+  if type(e) ~= "table" or not e.name then return false end
+  local h = hiddenTable()[hkey(e.name)]
+  if type(h) ~= "table" or (e.hid ~= nil and h.id ~= e.hid) then return false end
+  if e.char ~= ME() then return true end              -- another character's chat: the mark is all we can see
+  S.MsgInvalidate()
+  for _, c in ipairs(S:Conversations()) do
+    if hkey(c.with) == hkey(e.name) then return false end   -- came back to the inbox
+  end
+  return true
+end
+-- this character's whisper-log names for a person (the main and their alts, as linked right now)
+local function logKeys(main)
+  local out = {}
+  for other in pairs(whisperLog()) do
+    if other == main or hkey(other) == hkey(main) or (S.MainOf and S.MainOf(other) == main) then out[#out + 1] = other end
+  end
+  return out
+end
+local function dropArchive(name)   -- a hidden mark changed: this character's archive entry for them ends
+  if not (S.db and name) then return end
+  local t = S.db.global.msgArchive
+  if type(t) == "table" then t[akey(ME(), S.MainOf and S.MainOf(name) or name)] = nil end
+end
+S.MsgDropArchive = dropArchive
+function S:ArchiveConversation(name)
+  if not name or not S.db then return end
+  local main = S.MainOf and S.MainOf(name) or name
+  S:DeleteConversation(main)
+  local h = hiddenTable()[hkey(main)]
+  archiveTable()[akey(ME(), main)] = { name = main, at = S.now(), char = ME(), hid = type(h) == "table" and h.id or nil, keys = logKeys(main) }
+  S:Fire("MSGR_DATA")
+end
+local function entryFor(name, key)
+  local t = archiveTable()
+  if key and t[key] then return t[key], key end
+  local main = S.MainOf and S.MainOf(name) or name
+  local k = akey(ME(), main)
+  return t[k], k
+end
+function S:RestoreConversation(name, key)
+  if not name or not S.db then return end
+  local e, k = entryFor(name, key)
+  archiveTable()[k] = nil
+  S:UnhideConversation((e and e.name) or name)
+  refreshSoon(); S:Fire("MSGR_DATA")
+end
+-- wipe an archived chat for good: only the whisper-log names it had when archived, on its character
+function S:DeleteArchived(name, key)
+  if not name or not S.db then return end
+  local e, k = entryFor(name, key)
+  local main = (e and e.name) or (S.MainOf and S.MainOf(name) or name)
+  local g = S.db.global
+  local char = (e and e.char) or ME()
+  local log = type(g.wlog) == "table" and type(g.wlog[char]) == "table" and g.wlog[char]
+  if log then
+    local keys = (e and type(e.keys) == "table" and #e.keys > 0) and e.keys or nil
+    if keys then for _, other in ipairs(keys) do log[other] = nil end
+    else
+      for other in pairs(log) do
+        if other == main or hkey(other) == hkey(main) then log[other] = nil end
+      end
+    end
+  end
+  archiveTable()[k] = nil
+  local h = hiddenTable()[hkey(main)]
+  if type(h) == "table" and (not e or e.hid == nil or h.id == e.hid) then hiddenTable()[hkey(main)] = nil end
+  S.MsgInvalidate(); refreshSoon(); S:Fire("MSGR_DATA")
+end
+-- { { name, at, char, key, daysLeft }, ... } newest first; chats that came back drop out
+function S:ArchivedConversations()
+  if not S.db then return {} end
+  local t, out, now = archiveTable(), {}, S.now()
+  for k, e in pairs(t) do
+    if not stillArchived(e) then t[k] = nil
+    else
+      local left = math.max(0, math.ceil(((e.at or now) + S.ARCHIVE_DAYS * 86400 - now) / 86400))
+      out[#out + 1] = { name = e.name, at = e.at, char = e.char, key = k, daysLeft = left }
+    end
+  end
+  table.sort(out, function(a, b) return (a.at or 0) > (b.at or 0) end)
+  return out
+end
+-- after 7 days: wipe for good (this character's archived chats)
+function S:PurgeArchive()
+  if not S.db then return end
+  local t, now = archiveTable(), S.now()
+  for k, e in pairs(t) do
+    if type(e) ~= "table" then t[k] = nil
+    elseif e.char == ME() then
+      if not stillArchived(e) then t[k] = nil
+      elseif (e.at or now) + S.ARCHIVE_DAYS * 86400 <= now then S:DeleteArchived(e.name, k) end
+    end
+  end
+end
+S:Listen("LOGIN", function()
+  C_Timer.After(10, function() pcall(S.PurgeArchive, S) end)
+  C_Timer.NewTicker(3600, function() pcall(S.PurgeArchive, S) end)
+end)
 
 
 ---------------------------------------------------------------------------

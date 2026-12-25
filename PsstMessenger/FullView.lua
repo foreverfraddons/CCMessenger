@@ -7,7 +7,7 @@
 local _, own = ...
 local S = own.S
 if not S then return end
-if S.ModuleRev then S:ModuleRev("MessengerFullView", 6) end
+if S.ModuleRev then S:ModuleRev("MessengerFullView", 7) end
 local UI, K, A, P = own.UI, own.K, own.A, own.P
 local FV = {}
 own.FV = FV
@@ -165,15 +165,28 @@ local function row(i)
         { text = "Open as a pop-up", func = function() if own.PU then own.PU.Open(who, { focus = true }) end end },
         { text = "Profile", func = function() FV.Pick(who); FV.Full(true, "profile") end },
         { text = "History", func = function() FV.Pick(who); FV.Full(true, "history") end },
+        { text = "Archive (or drag it left)", func = function() if S.ArchiveConversation then S:ArchiveConversation(who) end; if f.who == who then FV.Forget() else FV.Render() end end },
         { text = "Remove from inbox", func = function() if S.DeleteConversation then S:DeleteConversation(who) end; if f.who == who then FV.Forget() else FV.Render() end end },
       })
-    else FV.Pick(self.who) end
+    elseif not (P.JustSwiped and P.JustSwiped(self)) then FV.Pick(self.who) end
   end)
+  -- (2.1.3) drag left to archive
+  if P and P.Swipe then
+    P.Swipe(r, {
+      fill = function(row, on)
+        local c = K.C().sel
+        if on then row.bg:SetColorTexture(c[1], c[2], c[3], 1)
+        else row.bg:SetColorTexture(c[1], c[2], c[3], row.who == f.who and 1 or 0) end
+      end,
+      done = function(who) if who and f.who == who then FV.Forget() else FV.Render() end end,
+    })
+  end
   f.rows[i] = r
   return r
 end
 function FV.RenderList()
   if not f then return end
+  if (P.swiping or 0) > 0 then return end   -- (2.1.3) after the swipe (its done re-draws)
   local C = K.C()
   for _, r in ipairs(f.rows) do r:Hide() end
   local q = (f.search.edit:GetText() or ""):lower()
