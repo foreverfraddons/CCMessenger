@@ -6,7 +6,7 @@
 local _, own = ...
 local S = own.S
 if not S then return end
-if S.ModuleRev then S:ModuleRev("MessengerPopups", 9) end
+if S.ModuleRev then S:ModuleRev("MessengerPopups", 10) end
 local UI, K, A, P = own.UI, own.K, own.A, own.P
 local PU = { wins = {}, order = {}, heads = {} }
 own.PU = PU
@@ -253,17 +253,59 @@ end
 -- new or find who offers a service (Find.lua)
 local find = CreateFrame("Button", "CCMsgr_FindBubble", headsBox)
 find:SetSize(HEAD, HEAD)
+find:SetClampedToScreen(true)   -- (2.1.4) the trash must stay reachable
 find:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 find.bg = find:CreateTexture(nil, "BACKGROUND"); find.bg:SetAllPoints(); K.Tex(find.bg, UI.MEDIA .. "UI\\disc")
 find.ring = find:CreateTexture(nil, "BORDER"); find.ring:SetAllPoints(); K.Tex(find.ring, UI.MEDIA .. "UI\\ring")
 find.icon = find:CreateTexture(nil, "ARTWORK"); find.icon:SetPoint("CENTER"); K.Tex(find.icon, "Interface\\Common\\UI-Searchbox-Icon")
+-- (2.1.4) while a chat bubble is carried the magnifying glass turns into a red trash can (drawn from
+-- plain shapes - a new picture file would only show after a game restart): drop the bubble on it to
+-- close that chat
+local WHITE = "Interface\\Buttons\\WHITE8x8"
+find.trash = CreateFrame("Frame", nil, find); find.trash:SetPoint("CENTER"); find.trash:Hide()
+do
+  local t = find.trash
+  local function part(layer) local x = t:CreateTexture(nil, layer or "ARTWORK"); x:SetTexture(WHITE); return x end
+  t.handle, t.lid, t.body = part(), part(), part()
+  t.slits = { part("OVERLAY"), part("OVERLAY"), part("OVERLAY") }
+end
+local function sizeTrash(s)
+  local t = find.trash
+  s = math.max(12, math.floor(s + 0.5))
+  t:SetSize(s, s)
+  local lw, lh = math.floor(s * 0.86 + 0.5), math.max(2, math.floor(s * 0.12 + 0.5))
+  t.lid:ClearAllPoints(); t.lid:SetSize(lw, lh); t.lid:SetPoint("TOP", 0, -math.floor(s * 0.10 + 0.5))
+  t.handle:ClearAllPoints(); t.handle:SetSize(math.floor(s * 0.34 + 0.5), lh); t.handle:SetPoint("BOTTOM", t.lid, "TOP", 0, 0)
+  local bw, bh = math.floor(s * 0.64 + 0.5), math.floor(s * 0.62 + 0.5)
+  t.body:ClearAllPoints(); t.body:SetSize(bw, bh); t.body:SetPoint("TOP", t.lid, "BOTTOM", 0, -math.max(1, math.floor(s * 0.06)))
+  local sw = math.max(1, math.floor(s * 0.07 + 0.5))
+  for i, sl in ipairs(t.slits) do
+    sl:ClearAllPoints(); sl:SetSize(sw, math.floor(bh * 0.66 + 0.5))
+    sl:SetPoint("CENTER", t.body, "CENTER", (i - 2) * math.floor(bw * 0.28 + 0.5), 0)
+  end
+end
 local function paintFind()
   local C = K.C()
+  if PU.carrying then
+    -- trash: red, brighter and a bit bigger while the bubble is over it
+    local hot = PU.carryOver
+    local r = C.red
+    find.bg:SetVertexColor(r[1] * (hot and 1 or 0.72), r[2] * (hot and 1 or 0.72), r[3] * (hot and 1 or 0.72), 0.98)
+    find.ring:SetVertexColor(hot and 1 or r[1], hot and 0.85 or r[2], hot and 0.85 or r[3], 1)
+    find.icon:Hide(); find.trash:Show()
+    local t = find.trash
+    for _, x in ipairs({ t.handle, t.lid, t.body }) do x:SetVertexColor(1, 1, 1, 1) end
+    for _, sl in ipairs(t.slits) do sl:SetVertexColor(r[1] * 0.6, r[2] * 0.6, r[3] * 0.6, 1) end
+    sizeTrash((find.size or HEAD) * (hot and 0.56 or 0.46))
+    return
+  end
+  find.trash:Hide(); find.icon:Show()
   local over = find:IsMouseOver() or find.active
   find.bg:SetVertexColor(over and C.sel[1] or C.head[1], over and C.sel[2] or C.head[2], over and C.sel[3] or C.head[3], 0.96)
   find.ring:SetVertexColor((over and C.accent or C.line)[1], (over and C.accent or C.line)[2], (over and C.accent or C.line)[3], 1)
   find.icon:SetVertexColor(C.btn[1], C.btn[2], C.btn[3], 1)
 end
+PU.PaintFind = function() paintFind() end
 PU.findBubble = find
 function PU.SetFindActive(on) find.active = on and true or false; paintFind() end
 find:SetScript("OnEnter", function(self)
@@ -348,13 +390,96 @@ function PU.Layout()
     find.size = hs
     find:SetSize(hs, hs); find.icon:SetSize(math.floor(hs * 0.42), math.floor(hs * 0.42))
   end
-  find:SetShown(showFind)
-  if showFind then find:ClearAllPoints(); find:SetPoint("BOTTOM", headsBox, "BOTTOM", 0, 0); n = 1 end
+  find:SetShown(showFind or PU.carrying ~= nil)
+  if showFind then find:ClearAllPoints(); find:SetPoint("BOTTOM", headsBox, "BOTTOM", 0, 0); n = 1
+  elseif PU.carrying then find:ClearAllPoints(); find:SetPoint("BOTTOM", headsBox, "TOP", 0, 8) end   -- (2.1.4) the trash, above the heads
   for _, hd in ipairs(heads) do
     sizeHead(hd, hs)
     hd.holder:ClearAllPoints(); hd.holder:SetPoint("BOTTOM", headsBox, "BOTTOM", 0, n * (hs + 8)); hd.holder:Show()
     n = n + 1
   end
+end
+
+---------------------------------------------------------------------------
+-- (2.1.4) pick up a chat bubble: it follows the cursor, the magnifying glass becomes a red trash
+-- can; let go over it and that chat closes, anywhere else and the bubble floats back to its place.
+-- Shift-drag a bubble moves the whole dock (as before).
+---------------------------------------------------------------------------
+local function cursorIn(fr) local x, y = GetCursorPosition(); local sc = fr:GetEffectiveScale() or 1; return x / sc, y / sc end
+local function overTrash() return find:IsShown() and find:IsMouseOver(12, -12, -12, 12) end
+local function putBack(b)
+  b:SetScript("OnUpdate", nil)
+  b:ClearAllPoints(); b:SetPoint("CENTER", b:GetParent(), "CENTER", 0, 0)
+  b:SetScale(1); b:SetAlpha(1)
+  b:SetFrameStrata(b:GetParent():GetFrameStrata()); b:SetFrameLevel((b:GetParent():GetFrameLevel() or 0) + 1)
+  -- the unread count back above the picture (changing strata re-levels children)
+  if b.av and b.av.badge and b.av.GetFrameLevel then b.av.badge:SetFrameLevel((b.av:GetFrameLevel() or 0) + 3) end
+end
+local function endCarry(b, keepState)
+  PU.carrying, PU.carryOver = nil, nil
+  PU.draggedAt = GetTime()
+  if not keepState then putBack(b) end
+  PU.Layout(); paintFind()
+end
+function PU.PickUpOn(b, who)
+  b:RegisterForDrag("LeftButton")
+  b:SetScript("OnDragStart", function(self)
+    if IsShiftKeyDown and IsShiftKeyDown() then self.dockDrag = true; PU.StartDrag() return end
+    if PU.carrying then return end
+    GameTooltip:Hide()
+    PU.carrying, PU.carryOver = who, false
+    PU.Layout(); paintFind()
+    self:SetFrameStrata("DIALOG")
+    self:SetScript("OnUpdate", function(fr)
+      if not (IsMouseButtonDown and IsMouseButtonDown("LeftButton")) then fr:GetScript("OnDragStop")(fr) return end
+      local x, y = cursorIn(fr)
+      fr:ClearAllPoints(); fr:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x, y)
+      local over = overTrash() and true or false
+      if over ~= PU.carryOver then
+        PU.carryOver = over
+        fr:SetAlpha(over and 0.75 or 1); fr:SetScale(over and 0.82 or 1)
+        paintFind()
+      end
+    end)
+  end)
+  b:SetScript("OnDragStop", function(self)
+    if self.dockDrag then self.dockDrag = nil; PU.StopDrag() return end
+    if PU.carrying ~= who then return end
+    self:SetScript("OnUpdate", nil)
+    if overTrash() then
+      -- into the trash: shrink away over it, then close the chat
+      local hd = PU.heads[who]
+      local s0 = self:GetScale() or 1
+      endCarry(self, true)
+      self.trashing = true
+      local closed
+      local function closeIt()   -- runs once, also if the shrink is cut short
+        if closed then return end
+        closed = true
+        self.trashing = nil
+        putBack(self)
+        if hd then hd.holder:Hide() end
+        PU.Close(who)
+      end
+      A.Tween(self, "trash", A.Dur(0.14), function(p) self:SetScale(math.max(0.05, s0 * (1 - p))); self:SetAlpha(1 - p) end, closeIt, nil, closeIt)
+    else
+      -- back to its place
+      local x0, y0 = self:GetCenter()
+      endCarry(self, true)
+      local hx, hy = self:GetParent():GetCenter()
+      local ps = (self:GetParent():GetEffectiveScale() or 1) / (self:GetEffectiveScale() or 1)
+      if x0 and hx then
+        local tx, ty = hx * ps, hy * ps
+        A.Tween(self, "carryback", A.Dur(0.16), function(p)
+          self:ClearAllPoints(); self:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x0 + (tx - x0) * p, y0 + (ty - y0) * p)
+        end, function() putBack(self) end)
+      else putBack(self) end
+    end
+  end)
+  b:HookScript("OnHide", function(self)
+    if self.dockDrag then self.dockDrag = nil; PU.StopDrag() end
+    if PU.carrying == who then endCarry(self) end
+  end)
 end
 
 local function head(who)
@@ -381,11 +506,11 @@ local function head(who)
     local c = S.Conversation and S:Conversation(who)
     local last = c and c.last
     if last then GameTooltip:AddLine((S.MailBody and S:MailBody(last)) or last.plain or "", 1, 1, 1, true) end
-    GameTooltip:AddLine("Drag to move the chats. Ctrl + mouse wheel: bigger / smaller.", 0.65, 0.65, 0.65, true)
+    GameTooltip:AddLine("Drag onto the trash to close it. Shift-drag to move the chats. Ctrl + mouse wheel: bigger / smaller.", 0.65, 0.65, 0.65, true)
     GameTooltip:Show()
   end)
   b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-  dragOn(b); wheelOn(b)
+  PU.PickUpOn(b, who); wheelOn(b)
   holder.btn = b
   hd = { holder = holder, btn = b, size = hs }
   PU.heads[who] = hd
@@ -528,7 +653,10 @@ end
 -- a new message for a minimised chat: its head bounces
 function PU.Pulse(who)
   local hd = PU.heads[main(who) or ""]
-  if hd and hd.holder:IsShown() and G().msgHeads ~= false then paintHead(main(who)); A.PopScale(hd.btn, true) end
+  if hd and hd.holder:IsShown() and G().msgHeads ~= false then
+    paintHead(main(who))
+    if PU.carrying ~= main(who) and not hd.btn.trashing then A.PopScale(hd.btn, true) end   -- (2.1.4) not while carried / binned
+  end
 end
 function PU.IsViewing(who)
   local w = PU.wins[main(who)]
