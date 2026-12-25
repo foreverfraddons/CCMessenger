@@ -10,7 +10,7 @@
 local _, own = ...
 local S = own.S
 if not S then return end
-if S.ModuleRev then S:ModuleRev("MessengerDock", 8) end
+if S.ModuleRev then S:ModuleRev("MessengerDock", 9) end
 local UI, K, A, P = own.UI, own.K, own.A, own.P
 local D = {}
 own.D = D
@@ -125,7 +125,8 @@ D.tab = tab
 local inboxBtn = K.IconButton(bar, "i_messages", 22, function(self) if PU() then PU().ToggleInbox(nil, bar) end end, "Psst!: your chats (pop-up windows)")
 inboxBtn:SetPoint("RIGHT", tab, "LEFT", -3, 0)
 D.inboxBtn = inboxBtn
-inboxBtn.badge = CreateFrame("Frame", nil, inboxBtn); inboxBtn.badge:SetSize(14, 14); inboxBtn.badge:SetPoint("TOPRIGHT", 5, 5)
+-- (2.1.5) inside the bar's height: poking above it, the chat window's top border covered half of it
+inboxBtn.badge = CreateFrame("Frame", nil, inboxBtn); inboxBtn.badge:SetSize(14, 14); inboxBtn.badge:SetPoint("TOPRIGHT", 3, -3)
 inboxBtn.badge:SetFrameLevel(inboxBtn:GetFrameLevel() + 3)
 inboxBtn.badge.bg = inboxBtn.badge:CreateTexture(nil, "ARTWORK"); inboxBtn.badge.bg:SetAllPoints(); K.Tex(inboxBtn.badge.bg, UI.MEDIA .. "UI\\disc")
 inboxBtn.badge.fs = K.Text(inboxBtn.badge, 9); inboxBtn.badge.fs:SetPoint("CENTER", 0, 0)
