@@ -6,7 +6,7 @@
 local _, own = ...
 local S = own.S
 if not S then return end
-if S.ModuleRev then S:ModuleRev("MessengerPopups", 7) end
+if S.ModuleRev then S:ModuleRev("MessengerPopups", 8) end
 local UI, K, A, P = own.UI, own.K, own.A, own.P
 local PU = { wins = {}, order = {}, heads = {} }
 own.PU = PU
@@ -181,7 +181,7 @@ local function uiCenter(fr)
 end
 local headsBox = CreateFrame("Frame", "CCMsgr_ChatHeads", own.ROOT)
 headsBox:SetSize(HEAD, HEAD)
-headsBox:SetFrameStrata("HIGH")
+headsBox:SetFrameStrata("LOW"); headsBox:SetFrameLevel(20)   -- under other windows (Dock.SyncLayer)
 headsBox:SetMovable(true); headsBox:SetClampedToScreen(true)
 if headsBox.SetDontSavePosition then pcall(headsBox.SetDontSavePosition, headsBox, true) end
 PU.headsBox = headsBox

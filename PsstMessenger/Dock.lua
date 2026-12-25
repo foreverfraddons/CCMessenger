@@ -10,7 +10,7 @@
 local _, own = ...
 local S = own.S
 if not S then return end
-if S.ModuleRev then S:ModuleRev("MessengerDock", 6) end
+if S.ModuleRev then S:ModuleRev("MessengerDock", 7) end
 local UI, K, A, P = own.UI, own.K, own.A, own.P
 local D = {}
 own.D = D
@@ -69,41 +69,21 @@ local function follow()
 end
 D.Follow = follow
 
--- (2.1.0) the Messages tab and the docked chat heads column sit on the chat box's own layer (its
--- strata, a few levels up), so other addons' windows opened over the chat box cover them, like they
--- cover the chat itself. Pop-up chat windows and the full view stay above (HIGH). Re-checked with follow().
+-- (2.1.1) the Messages tab and the chat heads column (with the magnifying-glass bubble) sit on the
+-- LOW layer, under normal windows (MEDIUM and up): another addon's window opened over them covers
+-- them. They sit beside the chat box, not on it, so they don't need its layer (matching it wasn't
+-- enough: EllesmereUI's chat can sit on MEDIUM with other addons' windows). Pop-up chat windows and
+-- the full view stay HIGH, Find / inbox DIALOG. Re-checked with follow().
 local layerOf = {}
-local ORDER = { BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5, FULLSCREEN = 6, FULLSCREEN_DIALOG = 7, TOOLTIP = 8 }
+D.LAYER, D.LAYER_LEVEL = "LOW", 20
 function D.SyncLayer()
-  -- the higher of the chat panel and ChatFrame1 (the full view covers the chat text). Not the edit
-  -- box: some UIs lift it while you type.
-  local strata, lvl = nil, 0
-  for _, t in ipairs({ D.panel or chatPanel(), _G.ChatFrame1 }) do
-    if t and t.GetFrameStrata then
-      local st = t:GetFrameStrata() or "LOW"
-      local r, cur = ORDER[st] or 2, strata and ORDER[strata] or 0
-      if r > cur then strata, lvl = st, t:GetFrameLevel() or 0
-      elseif r == cur then lvl = math.max(lvl, t:GetFrameLevel() or 0) end
+  for _, fr in ipairs({ D.bar, PU() and PU().headsBox }) do
+    if fr and fr.SetFrameStrata and layerOf[fr] ~= true then
+      layerOf[fr] = true
+      fr:SetFrameStrata(D.LAYER)
+      fr:SetFrameLevel(D.LAYER_LEVEL)
     end
   end
-  if not strata then return end
-  if (ORDER[strata] or 0) > ORDER.HIGH then strata = "HIGH" end   -- never above pop-ups / dialogs
-  lvl = math.min(lvl + 6, 9000)
-  local function put(fr, st, lv)
-    if fr and fr.SetFrameStrata and layerOf[fr] ~= st .. lv then
-      layerOf[fr] = st .. lv
-      fr:SetFrameStrata(st)
-      fr:SetFrameLevel(lv)
-    end
-  end
-  put(D.bar, strata, lvl)
-  -- the heads column: on the chat's layer while it sits beside the chat box; dragged somewhere
-  -- else (g.msgDockPos) it's on its own and stays on top like the pop-ups
-  local g = S.db and S.db.global
-  local moved = g and type(g.msgDockPos) == "table"
-  if moved then put(PU() and PU().headsBox, "HIGH", 10) else put(PU() and PU().headsBox, strata, lvl) end
-  -- (the full view stays HIGH: you open it on purpose over the chat, and its inner frames have
-  -- fixed levels that a lower layer could mix up)
 end
 local acc = 0
 proxy:SetScript("OnUpdate", function(_, e)
@@ -120,7 +100,7 @@ function D.Anchor() return proxy end
 ---------------------------------------------------------------------------
 local bar = CreateFrame("Frame", "CCMsgr_ChatBar", own.ROOT)
 bar:SetSize(150, 22)
-bar:SetFrameStrata("HIGH")
+bar:SetFrameStrata("LOW")
 D.bar = bar
 local tab = CreateFrame("Button", "CCMsgr_MessagesTab", bar)
 tab:SetHeight(22)

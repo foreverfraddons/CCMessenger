@@ -21,6 +21,47 @@ local function addonLoaded(n)
   if C_AddOns and C_AddOns.IsAddOnLoaded then return C_AddOns.IsAddOnLoaded(n) end
   return IsAddOnLoaded and IsAddOnLoaded(n)
 end
+-- (2.1.1) what Psst! saved before the hand-over (it ran on its own for a while) goes into the old
+-- settings instead of replacing them: whispers per character / person are added after the old ones
+-- (a whisper with the same id is skipped), anything else only where the old settings have nothing.
+local function mergeInto(base, extra)
+  if type(base) ~= "table" or type(extra) ~= "table" or base == extra then return end
+  if type(extra.global) ~= "table" then return end
+  if type(base.global) ~= "table" then base.global = {} end
+  local bg, eg = base.global, extra.global
+  if type(eg.wlog) == "table" then
+    if type(bg.wlog) ~= "table" then bg.wlog = {} end
+    for char, people in pairs(eg.wlog) do
+      if type(people) == "table" then
+        local bc = bg.wlog[char]
+        if type(bc) ~= "table" then bc = {}; bg.wlog[char] = bc end
+        for who, list in pairs(people) do
+          if type(list) == "table" then
+            local bl = bc[who]
+            if type(bl) ~= "table" then bc[who] = list
+            else
+              local seen = {}
+              for _, m in ipairs(bl) do if type(m) == "table" and m.id then seen[m.id] = true end end
+              for _, m in ipairs(list) do
+                if type(m) == "table" and not (m.id and seen[m.id]) then bl[#bl + 1] = m end
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+  for k, v in pairs(eg) do
+    if k ~= "wlog" then
+      if bg[k] == nil then bg[k] = v
+      elseif type(bg[k]) == "table" and type(v) == "table" and (k == "people" or k == "contacts" or k == "msgHist" or k == "services" or k == "nicknames" or k == "notes" or k == "altOf") then
+        for n, x in pairs(v) do if bg[k][n] == nil then bg[k][n] = x end end
+      end
+    end
+  end
+end
+own.MergeOld = mergeInto
+
 if ADDON ~= "CCMessenger" and addonLoaded("CCMessenger") then
   local f = CreateFrame("Frame")
   f:RegisterEvent("ADDON_LOADED")
@@ -28,8 +69,16 @@ if ADDON ~= "CCMessenger" and addonLoaded("CCMessenger") then
   f:SetScript("OnEvent", function(self, ev, name)
     if ev == "ADDON_LOADED" then
       if name ~= ADDON then return end
-      local empty = type(PsstMessengerDB) ~= "table" or next(PsstMessengerDB) == nil
-      if empty and type(CCMessengerDB) == "table" then PsstMessengerDB = CCMessengerDB end
+      local mine = type(PsstMessengerDB) == "table" and PsstMessengerDB or nil
+      if not (mine and mine.handedOver) then
+        if type(CCMessengerDB) == "table" then
+          if mine and next(mine) ~= nil then mergeInto(CCMessengerDB, mine) end
+          PsstMessengerDB = CCMessengerDB
+        elseif not mine then
+          PsstMessengerDB = {}
+        end
+        PsstMessengerDB.handedOver = time and time() or true
+      end
       local off = (C_AddOns and C_AddOns.DisableAddOn) or DisableAddOn
       if off then pcall(off, "CCMessenger") end
       return
@@ -724,9 +773,25 @@ end
 ---------------------------------------------------------------------------
 -- Lifecycle (the same messages Command Center fires)
 ---------------------------------------------------------------------------
+-- (2.1.1) the old CCMessenger folder is there but turned off, and its chats never came over (Psst!
+-- started with nothing): turn it on for one load so the step-aside above can bring them over.
+local function oldInstalled()
+  local ok, a, b, c, d, reason = pcall(function()
+    if C_AddOns and C_AddOns.GetAddOnInfo then return C_AddOns.GetAddOnInfo("CCMessenger") end
+    if GetAddOnInfo then return GetAddOnInfo("CCMessenger") end
+  end)
+  if not ok or not a then return false end
+  return reason == nil or reason == "DISABLED"   -- there and only turned off (not broken / out of date)
+end
+local wantReload
 S:On("ADDON_LOADED", function(_, name)
   if name ~= ADDON then return end
   S:InitDB()
+  -- tried once only (oldEnableTried): if that load doesn't hand over, it stops asking
+  if not S.db.handedOver and not S.db.oldEnableTried and oldInstalled() and not addonLoaded("CCMessenger") then
+    local on = (C_AddOns and C_AddOns.EnableAddOn) or EnableAddOn
+    if on and pcall(on, "CCMessenger") then wantReload = true; S.db.oldEnableTried = time and time() or true end
+  end
   if S.UI and S.UI.ApplyTheme then pcall(S.UI.ApplyTheme, S.UI) end
   S:Fire("DB_READY")
 end)
@@ -737,6 +802,11 @@ S:On("PLAYER_LOGIN", function()
   S:RequestRoster(true)
   C_Timer.NewTicker(120, function() S:RequestRoster() end)
   pcall(makeMinimapButton)
+  if wantReload then
+    C_Timer.After(3, function()
+      S:Print("your CC Messenger chats and contacts haven't come over yet - type |cffffff00/reload|r and Psst! brings them over (then it asks for one more /reload).")
+    end)
+  end
 end)
 local rosterPending = false
 S:On("GUILD_ROSTER_UPDATE", function()
