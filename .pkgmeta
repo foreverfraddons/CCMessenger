@@ -1,0 +1,5 @@
+package-as: CCMessenger
+move-folders:
+  CCMessenger/CCMessenger: CCMessenger
+ignore:
+  - README.md
