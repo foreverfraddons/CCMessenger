@@ -1,19 +1,19 @@
--- CC Messenger Ellesmere look: with EllesmereUI installed, the Messenger's windows take EllesmereUI's
+-- Psst! Ellesmere look: with EllesmereUI installed, the Messenger's windows take EllesmereUI's
 -- accent colour, panel colour and font, with square corners, repainted live when you change
 -- EllesmereUI's look (the same idea as Questicus' Ellesmere mode). Uses EllesmereUI's documented
 -- Skinning API (EllesmereUI\SKINNING_API.md: RegisterSkin, GetAccentColor, GetPanelColor, GetFont,
 -- OnLooksChanged). Only the Messenger's own windows change - inside Command Center the rest of
 -- Command Center keeps its theme.
--- Off: Messenger settings ("EllesmereUI look"), /ccmsg ellesmere on its own, or EllesmereUI's own
+-- Off: Messenger settings ("EllesmereUI look"), /psstmsg ellesmere on its own, or EllesmereUI's own
 -- per-addon skinning switch (then its skin callback never runs here).
 local _, own = ...
 local S = own.S
 if not S then return end
-if S.ModuleRev then S:ModuleRev("MessengerEllesmere", 1) end
+if S.ModuleRev then S:ModuleRev("MessengerEllesmere", 2) end
 local UI = own.UI
 local EM = {}
 own.EM = EM
-local NAME = "CCMessenger"
+local NAME = own.ADDON or "PsstMessenger"   -- the folder (was CCMessenger before 2.1.0)
 
 local function EUI()
   if rawget(_G, "EUI_CLIENT_BLOCKED") then return nil end
@@ -37,7 +37,7 @@ function EM.Look()
 end
 -- EllesmereUI is there but its skinning is off for us (the setting here then does nothing)
 function EM.Blocked() return EM.Present() and not EM.Look() and EM.On() end
-EM.BLOCKED_TEXT = "EllesmereUI's skinning is off for CC Messenger - turn it on in EllesmereUI's options (third-party addons)."
+EM.BLOCKED_TEXT = "EllesmereUI's skinning is off for Psst! - turn it on in EllesmereUI's options (third-party addons)."
 
 local function get(name)
   local sk = EM.skin

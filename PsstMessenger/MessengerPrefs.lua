@@ -1,10 +1,10 @@
 -- Messenger: colors, notification style (count only / count + pop-up),
 -- notification sounds, per-person overrides, and the pop-up toast.
--- Saved per account in CommandCenterDB.global.msgr (inside Command Center) or CCMessengerDB.global.msgr (on its own).
+-- Saved per account in CommandCenterDB.global.msgr (inside Command Center) or PsstMessengerDB.global.msgr (on its own; CCMessengerDB before 2.1.0).
 local _, own = ...
 local S = own.S          -- Command Center's S when it is installed, the Messenger's own otherwise
 if not S then return end  -- an older Command Center with the Messenger built in is running it (see Host.lua)
-if S.ModuleRev then S:ModuleRev("MessengerPrefs", 9) end
+if S.ModuleRev then S:ModuleRev("MessengerPrefs", 10) end
 local UI = own.UI          -- the Messenger's own UI kit (UI.lua), also inside Command Center
 
 S.MSG_PRESETS = {
@@ -225,20 +225,20 @@ function S:BuildMessengerSettings(parent, width)
   y = y - 26
   chk("Chat heads for minimised chats", 0, y, function() return g.msgHeads ~= false end, function(v) g.msgHeads = v and true or false; if own.PU then own.PU.Layout() end end)
   chk("Hide whispers from your chat box", 230, y, function() return g.msgWhispersHideChat ~= false end, function(v) g.msgWhispersHideChat = v and true or false end,
-    "They are all in the Messenger.")
+    "They are all in Psst!.")
   y = y - 26
   chk("Send \"Seen\" and \"typing...\"", 0, y, function() return g.msgSendSeen ~= false end, function(v) g.msgSendSeen = v and true or false; g.msgSendTyping = g.msgSendSeen end,
-    "Players who also have CC Messenger see when you read their message and when you're typing. You see theirs either way.")
+    "Players who also have Psst! see when you read their message and when you're typing. You see theirs either way.")
   chk("Record player history", 230, y, function() return g.msgHistory ~= false end, function(v) g.msgHistory = v and true or false end,
     "Trades, quests together, dungeons, raids, portals, summons and enchants with each player (History tab in their profile).")
   y = y - 26
   chk("Search bubble (magnifying glass)", 230, y, function() return g.msgFindBubble ~= false end, function(v) g.msgFindBubble = v and true or false; if own.PU then own.PU.Layout() end end,
     "A round bubble with a magnifying glass, always beside your chats: message someone new or find who offers a service.")
   chk("/r and /w open the chat here", 0, y, function() return g.msgCatchWhispers ~= false end, function(v) g.msgCatchWhispers = v and true or false end,
-    "Start a whisper in the game's chat box (/r, /w name, Tab through recent names) and that person's chat opens in the Messenger instead. Not in combat.")
+    "Start a whisper in the game's chat box (/r, /w name, Tab through recent names) and that person's chat opens in Psst! instead. Not in combat.")
   y = y - 26
   chk("Fade and hide with EllesmereUI's chat", 230, y + 26, function() return g.msgMatchChat ~= false end, function(v) g.msgMatchChat = v and true or false end,
-    "With EllesmereUI's chat: the Messenger fades when your chat fades (same delay and strength) and hides when its rules hide it (in combat, out of groups...). It stays while you use it.")
+    "With EllesmereUI's chat: Psst! fades when your chat fades (same delay and strength) and hides when its rules hide it (in combat, out of groups...). It stays while you use it.")
   chk("Add services I use by themselves", 0, y, function() return g.msgAutoServices ~= false end, function(v) g.msgAutoServices = v and true or false end,
     "A portal you take, a summon you accept, an enchant put on your item or conjured food you're traded marks that person with the service.")
   lbl("Chat bubble size", 230, y)
@@ -254,7 +254,7 @@ function S:BuildMessengerSettings(parent, width)
     f.ellesmere:SetPoint("TOPLEFT", 0, y)
     f.emNote = UI:Text(f, "|cffff8866Off in EllesmereUI|r", "small"); f.emNote:SetPoint("TOPLEFT", 26, y - 18)
     UI:Tip(f.ellesmere, "EllesmereUI look", function()
-      return { "The Messenger's windows in EllesmereUI's colours, font and square corners. Only the Messenger changes.",
+      return { "Psst!'s windows in EllesmereUI's colours, font and square corners. Only Psst! changes.",
         EM.Blocked() and ("|cffff8866" .. EM.BLOCKED_TEXT .. "|r") or nil }
     end)
     f.emNote:Hide()
@@ -326,7 +326,7 @@ end
 
 function S:ShowMessengerSettings()
   if not prefsWin then
-    prefsWin = UI:Window("CC_MessengerSettings", "Messenger settings", 500, 596)
+    prefsWin = UI:Window("CC_MessengerSettings", "Psst! settings", 500, 596)
     prefsWin.body = S:BuildMessengerSettings(prefsWin, 450)
     prefsWin.body:SetPoint("TOPLEFT", 26, -40)
   end

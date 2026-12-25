@@ -1,4 +1,4 @@
--- CC Messenger pop-up chats (Design A): small chat windows beside the chat box, like the
+-- Psst! pop-up chats (Design A): small chat windows beside the chat box, like the
 -- chat windows along the bottom of facebook.com. Click the name: the profile drops down over
 -- the chat; Full profile / History slide a panel out beside the window (Profile | History tabs).
 -- The gear drops this chat's settings. Minimise shrinks a window into a round chat head;
@@ -6,7 +6,7 @@
 local _, own = ...
 local S = own.S
 if not S then return end
-if S.ModuleRev then S:ModuleRev("MessengerPopups", 6) end
+if S.ModuleRev then S:ModuleRev("MessengerPopups", 7) end
 local UI, K, A, P = own.UI, own.K, own.A, own.P
 local PU = { wins = {}, order = {}, heads = {} }
 own.PU = PU
@@ -279,7 +279,7 @@ find:SetScript("OnClick", function(self, btn)
   if justDragged() then return end
   if btn == "RightButton" then
     UI:Menu(nil, {
-      { text = "Messenger", title = true },
+      { text = "Psst!", title = true },
       { text = "Find someone", func = function() if own.F then own.F.Toggle(true) end end },
       { text = "Your chats", func = function() PU.ToggleInbox(true, find) end },
       { text = "Put back beside the chat box", disabled = not dockPos(), func = function() PU.ResetDock() end },
@@ -552,10 +552,10 @@ local function buildInbox()
   head:SetPoint("TOPLEFT", 1, -1); head:SetPoint("TOPRIGHT", -1, -1); head:SetHeight(32)
   head.bg = K.RFill(head, C.head, 7, "top")
   local hl = K.Line(head, C.line); hl:SetPoint("BOTTOMLEFT"); hl:SetPoint("BOTTOMRIGHT")
-  local t = K.Text(head, 13, C.accent); t:SetPoint("LEFT", 10, 0); t:SetText("Messenger")
+  local t = K.Text(head, 13, C.accent); t:SetPoint("LEFT", 10, 0); t:SetText("Psst!")
   local full = K.Button(head, "Full view", 70, 22, function() PU.ToggleInbox(false); if own.FV then own.FV.Open() end end, "ghost")
   full:SetPoint("RIGHT", -34, 0)
-  local gear = K.IconButton(head, "i_settings", 24, function() PU.ToggleInbox(false); if own.D then own.D.ShowAllSettings() end end, "All Messenger settings")
+  local gear = K.IconButton(head, "i_settings", 24, function() PU.ToggleInbox(false); if own.D then own.D.ShowAllSettings() end end, "All Psst! settings")
   gear:SetPoint("RIGHT", -6, 0)
   local search = K.Edit(f, 280, 24, "Search or start a chat")
   search:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 9, -8); search:SetPoint("RIGHT", f, "RIGHT", -10, 0)

@@ -1,4 +1,4 @@
--- CC Messenger: Find someone (the magnifying-glass bubble), contacts, and services.
+-- Psst!: Find someone (the magnifying-glass bubble), contacts, and services.
 --   * Find: type a name to message someone new (Enter), or pick a service (portals, summons,
 --     enchanting, professions...) to see everyone you've marked with it - online people first,
 --     then your contacts. Click someone to open their chat.
@@ -9,7 +9,7 @@
 local _, own = ...
 local S = own.S
 if not S then return end
-if S.ModuleRev then S:ModuleRev("MessengerFind", 3) end
+if S.ModuleRev then S:ModuleRev("MessengerFind", 4) end
 local UI, K, A, P = own.UI, own.K, own.A, own.P
 local F = {}
 own.F = F

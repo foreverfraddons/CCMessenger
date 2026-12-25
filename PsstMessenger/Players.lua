@@ -7,7 +7,7 @@
 local _, own = ...
 local S = own.S          -- Command Center's S when it is installed, the Messenger's own otherwise
 if not S then return end  -- an older Command Center with the Messenger built in is running it (see Host.lua)
-if S.ModuleRev then S:ModuleRev("MessengerPlayers", 7) end
+if S.ModuleRev then S:ModuleRev("MessengerPlayers", 8) end
 local UI = own.UI          -- the Messenger's own UI kit (UI.lua), also inside Command Center
 
 local function G() return S.db.global end
@@ -313,7 +313,7 @@ function S.ForgetBlockedReports()
   for i = #db, 1, -1 do
     local e = db[i]
     local m = type(e) == "table" and e.message or nil
-    if type(m) == "string" and (m:find("CommandCenter", 1, true) or m:find("CCMessenger", 1, true)) and m:find("SendWho", 1, true) then table.remove(db, i) end
+    if type(m) == "string" and (m:find("CommandCenter", 1, true) or m:find("CCMessenger", 1, true) or m:find("PsstMessenger", 1, true)) and m:find("SendWho", 1, true) then table.remove(db, i) end
   end
 end
 -- only call from a click / key handler
@@ -610,11 +610,11 @@ function S:ShowPlayer(name)
     pwin.sub:SetPoint("RIGHT", pwin, "RIGHT", -16, 0); pwin.sub:SetWordWrap(true); pwin.sub:SetJustifyH("LEFT")
     pwin.rows = {}
     local function btn(txt, w, fn, tip) return UI:Button(pwin, txt, w, 24, fn, tip) end
-    local msg = btn("Message", 86, function() if S.ShowMessenger then S:ShowMessenger(who) end end, "Whisper them in the Messenger.")
+    local msg = btn("Message", 86, function() if S.ShowMessenger then S:ShowMessenger(who) end end, "Whisper them in Psst!.")
     msg:SetPoint("BOTTOMLEFT", 16, 50)
     local svcB = btn("Services...", 96, function() S:ShowServices(who) end, "What they offer: professions, summons, portals, food & water... shows as icons after their name.")
     svcB:SetPoint("BOTTOMLEFT", 16, 82)
-    pwin.ctB = btn("Add contact", 110, function() S.ToggleContact(who) end, "Contacts sit as bubbles across the top of your Messenger inbox.")
+    pwin.ctB = btn("Add contact", 110, function() S.ToggleContact(who) end, "Contacts sit as bubbles across the top of your Psst! inbox.")
     pwin.ctB:SetPoint("LEFT", svcB, "RIGHT", 6, 0)
     local picB = btn("Picture...", 90, function() S:PickAvatar(who) end, "Pick any icon in the game as their picture.")
     picB:SetPoint("LEFT", pwin.ctB, "RIGHT", 6, 0)

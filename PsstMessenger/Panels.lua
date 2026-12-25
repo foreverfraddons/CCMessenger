@@ -1,13 +1,13 @@
--- CC Messenger shared pieces for the pop-up chats and the Messages tab:
+-- Psst! shared pieces for the pop-up chats and the Messages tab:
 --   P.Thread        the chat: bubbles, day breaks, "Seen", "typing...", the message box
 --   P.ProfileCard   what clicking a name drops down (Idea 3's side menu)
 --   P.FullProfile   the whole profile (with Profile | History tabs around it, see P.ProfileTabs)
 --   P.ChatSettings  the gear: settings for one person / chat, and the way to all settings
---   P.Net           "Seen" and "typing..." between two players who both have CC Messenger
+--   P.Net           "Seen" and "typing..." between two players who both have Psst! (or the old CC Messenger)
 local _, own = ...
 local S = own.S
 if not S then return end
-if S.ModuleRev then S:ModuleRev("MessengerPanels", 5) end
+if S.ModuleRev then S:ModuleRev("MessengerPanels", 6) end
 local UI, K, A = own.UI, own.K, own.A
 local P = {}
 own.P = P
@@ -305,7 +305,7 @@ function P.Thread(parent, opts)
         prevT = m.time or 0
       end
     end
-    -- under my newest message: Seen (when they have CC Messenger)
+    -- under my newest message: Seen (when they have Psst!)
     local last = msgs[#msgs]
     if last and last.who == ME() and not self.filter then
       local seen = Net.SeenAt(self.who)
@@ -708,7 +708,7 @@ function P.ChatSettings(parent, opts)
   end)
   a1:SetPoint("LEFT", 0, 0); a2:SetPoint("LEFT", a1, "RIGHT", 14, 0); a3:SetPoint("LEFT", a2, "RIGHT", 14, 0)
   items[#items + 1] = act
-  f.all = K.Button(f, "All Messenger settings", 180, 26, function() if opts.onAll then opts.onAll() elseif S.ShowMessengerSettings then S:ShowMessengerSettings() end end)
+  f.all = K.Button(f, "All Psst! settings", 180, 26, function() if opts.onAll then opts.onAll() elseif S.ShowMessengerSettings then S:ShowMessengerSettings() end end)
   f.items = items
   local nRows = #items - 1   -- (the actions row spans the width)
   local perCol = math.ceil(nRows / cols)

@@ -1,4 +1,4 @@
--- CC Messenger in the chat box: finds your chat box (EllesmereUI's chat panel, or the game's
+-- Psst! in the chat box: finds your chat box (EllesmereUI's chat panel, or the game's
 -- own ChatFrame1), puts a Messages tab and a Messenger button above it, and keeps the pop-up
 -- chats and the full view lined up with it as it moves or resizes.
 -- EllesmereUI's chat has no add-on hooks: we only READ where its panel is (its own per-frame
@@ -10,7 +10,7 @@
 local _, own = ...
 local S = own.S
 if not S then return end
-if S.ModuleRev then S:ModuleRev("MessengerDock", 4) end
+if S.ModuleRev then S:ModuleRev("MessengerDock", 5) end
 local UI, K, A, P = own.UI, own.K, own.A, own.P
 local D = {}
 own.D = D
@@ -95,7 +95,7 @@ tab.badge.bg = tab.badge:CreateTexture(nil, "ARTWORK"); tab.badge.bg:SetAllPoint
 tab.badge.fs = K.Text(tab.badge, 10); tab.badge.fs:SetPoint("CENTER", 0, 0)
 tab.badge:Hide()
 D.tab = tab
-local inboxBtn = K.IconButton(bar, "i_messages", 22, function(self) if PU() then PU().ToggleInbox(nil, bar) end end, "Messenger: your chats (pop-up windows)")
+local inboxBtn = K.IconButton(bar, "i_messages", 22, function(self) if PU() then PU().ToggleInbox(nil, bar) end end, "Psst!: your chats (pop-up windows)")
 inboxBtn:SetPoint("RIGHT", tab, "LEFT", -3, 0)
 D.inboxBtn = inboxBtn
 inboxBtn.badge = CreateFrame("Frame", nil, inboxBtn); inboxBtn.badge:SetSize(14, 14); inboxBtn.badge:SetPoint("TOPRIGHT", 5, 5)
@@ -168,7 +168,7 @@ function S:ShowMessenger(who, about)
     if S.MsgResolve and not (S.HasWhisperThread and S:HasWhisperThread(who)) then who = S.MsgResolve(who) end
     if S.MsgName(who) == (S.MsgName and S.MsgName(S.me)) then S:Print("You can't whisper yourself.") return end
   end
-  -- with a name: open that chat. Without one (Command Center's tile, /ccmsg, the Messages tool): open or close
+  -- with a name: open that chat. Without one (Command Center's tile, /psstmsg, the Messages tool): open or close
   if wantFull() then
     if not FV() then return end
     if who then FV().Open(who, { focus = true }) else FV().Toggle_() end

@@ -1,4 +1,4 @@
--- CC Messenger player history: everything you did with each player, recorded from what
+-- Psst! player history: everything you did with each player, recorded from what
 -- your own game sees (from the day this version is installed):
 --   trades (every item and the gold both ways), quests turned in while grouped together,
 --   dungeon and raid runs together (with bosses killed), portals you took from a mage in
@@ -9,7 +9,7 @@
 local _, own = ...
 local S = own.S
 if not S then return end
-if S.ModuleRev then S:ModuleRev("MessengerHistory", 3) end
+if S.ModuleRev then S:ModuleRev("MessengerHistory", 4) end
 local K = own.K
 local H = {}
 own.H = H
@@ -357,7 +357,7 @@ ev:SetScript("OnEvent", function(_, e, ...)
     elseif e == "UNIT_SPELLCAST_SUCCEEDED" then castEvent(...)
     elseif e == "CONFIRM_SUMMON" then summonEvent() end
   end, ...)
-  if not ok and S.debugMsgr then print("CC Messenger history:", err) end
+  if not ok and S.debugMsgr then print("Psst! history:", err) end
 end)
 
 ---------------------------------------------------------------------------

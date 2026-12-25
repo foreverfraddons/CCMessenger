@@ -1,5 +1,8 @@
-package-as: CCMessenger
+package-as: PsstMessenger
+
 move-folders:
-  CCMessenger/CCMessenger: CCMessenger
+  PsstMessenger/PsstMessenger: PsstMessenger
+
 ignore:
   - README.md
+  - .github

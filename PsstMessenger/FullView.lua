@@ -1,4 +1,4 @@
--- CC Messenger full view (Design B): the Messages tab turns the chat box into Messenger.
+-- Psst! full view (Design B): the Messages tab turns the chat box into Messenger.
 -- Chats on the left (search, "Online now", your chats), the open chat on the right.
 -- Click the name: the profile column (Idea 3's side menu) drops down on the right of the chat;
 -- Full profile / History slide the whole profile in over the chat (Back to chat | Profile | History).
@@ -7,7 +7,7 @@
 local _, own = ...
 local S = own.S
 if not S then return end
-if S.ModuleRev then S:ModuleRev("MessengerFullView", 5) end
+if S.ModuleRev then S:ModuleRev("MessengerFullView", 6) end
 local UI, K, A, P = own.UI, own.K, own.A, own.P
 local FV = {}
 own.FV = FV

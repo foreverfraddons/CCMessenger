@@ -1,15 +1,45 @@
--- CC Messenger host: runs the Messenger inside Command Center when it is installed,
+-- Psst! host (CC Messenger before 2.1.0): runs the Messenger inside Command Center when it is installed,
 -- on its own otherwise (the Command Center module standard, claude/standalone-module-standard.md).
 --
 -- With Command Center: Mail.lua / Players.lua / MessengerPrefs.lua / IconNames.lua run inside
 -- Command Center's S exactly as they did when they lived in its folder (settings stay in
 -- CommandCenterDB.global, the dock / tile / Settings page / streamer mode / bell keep working).
 -- On its own: this file builds the small part of Command Center the Messenger needs (events,
--- messages, saved settings in CCMessengerDB, names + guild roster helpers copied from
--- Command Center's Core.lua, chat output, /ccmsg, a minimap button with its own icon).
+-- messages, saved settings in PsstMessengerDB, names + guild roster helpers copied from
+-- Command Center's Core.lua, chat output, /psstmsg (old: /ccmsg, /msgr), a minimap button with its own icon).
+-- Renamed in 2.1.0: folder CCMessenger -> PsstMessenger, PsstMessengerDB (was CCMessengerDB),
+-- _G.PsstMessenger (_G.CCMessenger kept as an alias for one release).
 local ADDON, own = ...
 own.ADDON = ADDON
 own.MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Media\\"
+
+-- (2.1.0) The old CCMessenger folder is still there and running this session (it loads first):
+-- don't run twice. Take its saved settings over (on its own they're in CCMessengerDB - inside
+-- Command Center they're in CommandCenterDB and stay there), turn the old folder off for the next
+-- load, and tell the player to /reload. own.S stays nil, so every other file returns.
+local function addonLoaded(n)
+  if C_AddOns and C_AddOns.IsAddOnLoaded then return C_AddOns.IsAddOnLoaded(n) end
+  return IsAddOnLoaded and IsAddOnLoaded(n)
+end
+if ADDON ~= "CCMessenger" and addonLoaded("CCMessenger") then
+  local f = CreateFrame("Frame")
+  f:RegisterEvent("ADDON_LOADED")
+  f:RegisterEvent("PLAYER_LOGIN")
+  f:SetScript("OnEvent", function(self, ev, name)
+    if ev == "ADDON_LOADED" then
+      if name ~= ADDON then return end
+      local empty = type(PsstMessengerDB) ~= "table" or next(PsstMessengerDB) == nil
+      if empty and type(CCMessengerDB) == "table" then PsstMessengerDB = CCMessengerDB end
+      local off = (C_AddOns and C_AddOns.DisableAddOn) or DisableAddOn
+      if off then pcall(off, "CCMessenger") end
+      return
+    end
+    self:UnregisterAllEvents()
+    local cf = DEFAULT_CHAT_FRAME or ChatFrame1
+    if cf then cf:AddMessage("|cff4fd1c5Psst!|r: CC Messenger is now |cff4fd1c5Psst!|r. Your chats and settings came over and the old CCMessenger folder is turned off - type |cffffff00/reload|r to finish (you can delete the CCMessenger folder from Interface\\AddOns).") end
+  end)
+  return
+end
 local CC = _G.CommandCenter
 if type(CC) == "table" and CC.RegisterTool and CC.On and CC.Listen then
   own.withCC = true
@@ -19,7 +49,7 @@ if type(CC) == "table" and CC.RegisterTool and CC.On and CC.Listen then
     local f = CreateFrame("Frame")
     f:RegisterEvent("PLAYER_LOGIN")
     f:SetScript("OnEvent", function()
-      if CC.Print then CC:Print("CC Messenger: this Command Center still has the Messenger built in, so the CCMessenger folder stays off.") end
+      if CC.Print then CC:Print("Psst!: this Command Center still has the Messenger built in, so the " .. ADDON .. " folder stays off.") end
     end)
     return
   end
@@ -31,8 +61,9 @@ end
 -- On its own -----------------------------------------------------------------------------
 local S = {}
 own.S = S
-_G.CCMessenger = S
-S.name, S.standalone = "CC Messenger", true
+_G.PsstMessenger = S
+if _G.CCMessenger == nil then _G.CCMessenger = S end   -- old name, for addons that still look for it (one release)
+S.name, S.standalone = "Psst!", true
 S.version = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version"))
   or (GetAddOnMetadata and GetAddOnMetadata(ADDON, "Version")) or "?"
 S.support = "Fatedfr"
@@ -520,11 +551,11 @@ end
 -- (after the copy: our own name in chat)
 function S:Print(msg)
   local f = DEFAULT_CHAT_FRAME or ChatFrame1
-  if f then f:AddMessage("|cff" .. S.ACCENT_HEX .. "Messenger|r: " .. tostring(msg)) end
+  if f then f:AddMessage("|cff" .. S.ACCENT_HEX .. "Psst!|r: " .. tostring(msg)) end
 end
 
 ---------------------------------------------------------------------------
--- Saved settings: CCMessengerDB.global (same keys the Messenger uses inside
+-- Saved settings: PsstMessengerDB.global (same keys the Messenger uses inside
 -- Command Center: msgr, wlog, people, contacts, nicknames, altOf, ...)
 ---------------------------------------------------------------------------
 S.defaults = {
@@ -532,8 +563,11 @@ S.defaults = {
   minimap = { angle = 165, hide = false },
 }
 function S:InitDB()
-  CCMessengerDB = type(CCMessengerDB) == "table" and CCMessengerDB or {}
-  local db = CCMessengerDB
+  -- (2.1.0) CCMessengerDB is the old name: only there if the old folder's settings were loaded too
+  if type(PsstMessengerDB) ~= "table" or next(PsstMessengerDB) == nil then
+    PsstMessengerDB = type(CCMessengerDB) == "table" and CCMessengerDB or (type(PsstMessengerDB) == "table" and PsstMessengerDB or {})
+  end
+  local db = PsstMessengerDB
   db.global = db.global or {}
   for k, v in pairs(S.defaults) do if db.global[k] == nil then db.global[k] = S.Copy(v) end end
   db.data = db.data or {}
@@ -543,14 +577,14 @@ function S:InitDB()
 end
 
 ---------------------------------------------------------------------------
--- Slash commands: /ccmsg (also /msgr)
+-- Slash commands: /psstmsg (the old /ccmsg and /msgr still work)
 ---------------------------------------------------------------------------
 S.commands = {}
 function S:AddCommand(cmd, args, desc, fn) table.insert(S.commands, { cmd = cmd, args = args, desc = desc, fn = fn }) end
 local function run(cmd, rest)
   for _, c in ipairs(S.commands) do if c.cmd == cmd then c.fn(rest or "") return true end end
 end
-SLASH_CCMESSENGER1, SLASH_CCMESSENGER2 = "/ccmsg", "/msgr"
+SLASH_CCMESSENGER1, SLASH_CCMESSENGER2, SLASH_CCMESSENGER3 = "/psstmsg", "/ccmsg", "/msgr"
 SlashCmdList.CCMESSENGER = function(input)
   input = S.Trim(input)
   local cmd, rest = input:match("^(%S*)%s*(.-)$")
@@ -563,14 +597,14 @@ SlashCmdList.CCMESSENGER = function(input)
   end
   if cmd == "help" then
     S:Print("Commands:")
-    print("  |cffffff00/ccmsg|r - open / close the Messenger")
-    print("  |cffffff00/ccmsg <name>|r - open a chat with someone")
-    print("  |cffffff00/ccmsg player <name>|r - someone's profile")
-    print("  |cffffff00/ccmsg settings|r - sounds, pop-ups, bubbles")
-    print("  |cffffff00/ccmsg streamer|r - hide what whispers say in pop-ups (for streaming)")
-    print("  |cffffff00/ccmsg minimap|r - show / hide the minimap button")
-    print("  |cffffff00/ccmsg theme|r horde / classic / fel - window colours")
-    print("  |cffffff00/ccmsg ellesmere|r - EllesmereUI's look on / off (with EllesmereUI installed)")
+    print("  |cffffff00/psstmsg|r - open / close Psst! (the old /ccmsg and /msgr work too)")
+    print("  |cffffff00/psstmsg <name>|r - open a chat with someone")
+    print("  |cffffff00/psstmsg player <name>|r - someone's profile")
+    print("  |cffffff00/psstmsg settings|r - sounds, pop-ups, bubbles")
+    print("  |cffffff00/psstmsg streamer|r - hide what whispers say in pop-ups (for streaming)")
+    print("  |cffffff00/psstmsg minimap|r - show / hide the minimap button")
+    print("  |cffffff00/psstmsg theme|r horde / classic / fel - window colours")
+    print("  |cffffff00/psstmsg ellesmere|r - EllesmereUI's look on / off (with EllesmereUI installed)")
     return
   end
   if cmd == "settings" or cmd == "options" then if S.ShowMessengerSettings then S:ShowMessengerSettings() end return end
@@ -598,7 +632,7 @@ SlashCmdList.CCMESSENGER = function(input)
   end
   if cmd == "theme" then
     local t = rest:lower()
-    if own.EM and own.EM.Look() then S:Print("The EllesmereUI look is on - it sets the colours. /ccmsg ellesmere turns it off.") end
+    if own.EM and own.EM.Look() then S:Print("The EllesmereUI look is on - it sets the colours. /psstmsg ellesmere turns it off.") end
     if S.UI and S.UI.THEMES and rawget(S.UI.THEMES, t) and t ~= "custom" then
       S.db.global.theme = t
       if S.UI.ApplyTheme then pcall(S.UI.ApplyTheme, S.UI) end
@@ -623,7 +657,7 @@ end
 local function makeMinimapButton()
   if not Minimap or S.MinimapButton then return end
   local m = S.db.global.minimap
-  local b = CreateFrame("Button", "CCMessenger_MinimapButton", Minimap)
+  local b = CreateFrame("Button", "PsstMessenger_MinimapButton", Minimap)
   b:SetSize(31, 31); b:SetFrameStrata("MEDIUM"); b:SetFrameLevel(8)
   b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   b:RegisterForDrag("LeftButton")
@@ -668,7 +702,7 @@ local function makeMinimapButton()
   end)
   b:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-    GameTooltip:AddLine("Messenger", 0.88, 0.69, 0.29)
+    GameTooltip:AddLine("Psst!", 0.31, 0.82, 0.77)
     local n = unread()
     if n > 0 then GameTooltip:AddLine(n .. " unread", 1, 0.4, 0.4) end
     GameTooltip:AddLine("Left-click: open your chats", 1, 1, 1)

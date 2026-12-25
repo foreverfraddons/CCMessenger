@@ -3,7 +3,7 @@
 -- gold-ringed icons, underline tabs and soft animations. Three themes:
 -- Horde war-camp, Classic Blizzard and fel-green. Everything here
 -- re-colours live when the theme changes.
--- (CC Messenger standalone: a copy of Command Center's UI kit, so the Messenger looks the
+-- (Psst! standalone: a copy of Command Center's UI kit, so the Messenger looks the
 -- same on its own. Media path and frame / font names changed. Copy it again from
 -- CommandCenter\UI.lua with the same replacements instead of editing by hand:
 -- first lines, MEDIA, "CCMsgr_Font" -> "CCMsgr_Font", "CCMsgr_Scroll" -> "CCMsgr_Scroll",
@@ -22,7 +22,7 @@ if not own.withCC then S.UI = UI end
 
 local BACKDROP_T = BackdropTemplateMixin and "BackdropTemplate" or nil
 local WHITE = "Interface\\Buttons\\WHITE8x8"
-local MEDIA = "Interface\\AddOns\\CCMessenger\\Media\\"
+local MEDIA = own.MEDIA or "Interface\\AddOns\\PsstMessenger\\Media\\"   -- (Psst!) the folder's own Media
 UI.MEDIA = MEDIA
 UI.ICON = setmetatable({}, { __index = function(_, k) return MEDIA .. "UI\\i_" .. k end })
 
@@ -1314,7 +1314,7 @@ end
 local confirmWin
 function UI:Confirm(text, onYes, yesText)
   if not confirmWin then
-    confirmWin = UI:Window("CCMsgr_Confirm", "Messenger", 380, 160)
+    confirmWin = UI:Window("CCMsgr_Confirm", "Psst!", 380, 160)
     confirmWin.msg = UI:Text(confirmWin, "", "normal", "CENTER")
     confirmWin.msg:SetPoint("TOP", 0, -50); confirmWin.msg:SetWidth(340)
     confirmWin.yes = UI:PrimaryButton(confirmWin, "Yes", 120, 26)
@@ -1361,7 +1361,7 @@ end
 local promptWin
 function UI:Prompt(text, default, onOk)
   if not promptWin then
-    promptWin = UI:Window("CCMsgr_Prompt", "Messenger", 400, 170)
+    promptWin = UI:Window("CCMsgr_Prompt", "Psst!", 400, 170)
     promptWin.msg = UI:Text(promptWin, "", "normal", "CENTER")
     promptWin.msg:SetPoint("TOP", 0, -48); promptWin.msg:SetWidth(360)
     promptWin.edit = UI:Edit(promptWin, 340, 26)

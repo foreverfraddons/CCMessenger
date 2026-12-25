@@ -1,11 +1,11 @@
--- CC Messenger animation: every window and panel opens and closes with motion.
+-- Psst! animation: every window and panel opens and closes with motion.
 -- Settings: Animations Full / Reduced (fades only, quicker) / Off, and a speed.
 -- One driver frame steps all running tweens; a new tween on the same frame and key
 -- replaces the running one (so quick clicks never fight).
 local _, own = ...
 local S = own.S
 if not S then return end
-if S.ModuleRev then S:ModuleRev("MessengerAnim", 2) end
+if S.ModuleRev then S:ModuleRev("MessengerAnim", 3) end
 local A = {}
 own.A = A
 

@@ -1,4 +1,4 @@
--- CC Messenger look: the Questicus EllesmereUI theme for the new chat windows (pop-up chats,
+-- Psst! look: the Questicus EllesmereUI theme for the new chat windows (pop-up chats,
 -- the Messages tab, profiles, history). Near-black panels, black title bars, grey lines,
 -- the accent for titles and selections, gold names, slightly rounded corners (like Questicus). With EllesmereUI
 -- installed (and its look on for us, Ellesmere.lua) its accent, panel colour and font are used.
@@ -6,7 +6,7 @@
 local _, own = ...
 local S = own.S
 if not S then return end
-if S.ModuleRev then S:ModuleRev("MessengerLook", 5) end
+if S.ModuleRev then S:ModuleRev("MessengerLook", 6) end
 local UI = own.UI
 local K = {}
 own.K = K

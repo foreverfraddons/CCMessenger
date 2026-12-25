@@ -1,0 +1,54 @@
+name: Release
+# Uploads Psst! to CurseForge (project 1903054, in PsstMessenger/PsstMessenger.toc). Needs the repository secret CF_API_KEY.
+# Runs on every push to main that changes PsstMessenger/**, and by hand (Actions -> Release -> Run workflow).
+# The toc's version goes out as it is the first time (tag vX.Y.Z-beta); when that tag already exists the patch is bumped.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['PsstMessenger/**']
+permissions:
+  contents: write
+concurrency:
+  group: release
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      CF_API_KEY: ${{ secrets.CF_API_KEY }}
+      GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Ready for CurseForge?
+        run: |
+          [ -n "$CF_API_KEY" ] || { echo "::error::Add the repository secret CF_API_KEY first."; exit 1; }
+          grep -q '^## X-Curse-Project-ID:' PsstMessenger/PsstMessenger.toc || { echo "::error::Add '## X-Curse-Project-ID: <id>' to PsstMessenger/PsstMessenger.toc first."; exit 1; }
+      - name: Lua syntax and toc files
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq lua5.1 > /dev/null
+          find PsstMessenger -name '*.lua' -print0 | xargs -0 -n1 luac5.1 -p
+          grep -v '^#' PsstMessenger/PsstMessenger.toc | tr -d '\r' | sed '/^$/d' | while read -r f; do [ -f "PsstMessenger/$f" ] || { echo "::error::toc lists missing $f"; exit 1; }; done
+      - name: Version and tag
+        id: v
+        run: |
+          git pull --rebase origin main
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cur=$(grep '^## Version:' PsstMessenger/PsstMessenger.toc | sed 's/## Version: *//' | tr -d '\r')
+          if git rev-parse -q --verify "refs/tags/v$cur-beta" > /dev/null; then
+            IFS=. read -r a b c <<< "$cur"
+            new="$a.$b.$((c + 1))"
+            sed -i "s/^## Version: .*/## Version: $new/" PsstMessenger/PsstMessenger.toc
+            git commit -am "Version $new [skip ci]"
+          else
+            new="$cur"
+          fi
+          git tag "v$new-beta"
+          git push --atomic origin HEAD:main "refs/tags/v$new-beta"
+          echo "tag=v$new-beta" >> "$GITHUB_OUTPUT"
+      - uses: BigWigsMods/packager@v2
+        with:
+          args: -g 1.60.1

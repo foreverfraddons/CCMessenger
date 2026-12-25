@@ -3,7 +3,7 @@
 local _, own = ...
 local S = own.S          -- Command Center's S when it is installed, the Messenger's own otherwise
 if not S then return end  -- an older Command Center with the Messenger built in is running it (see Host.lua)
-if S.ModuleRev then S:ModuleRev("Messenger", 11) end
+if S.ModuleRev then S:ModuleRev("Messenger", 12) end
 local UI = own.UI          -- the Messenger's own UI kit (UI.lua), also inside Command Center
 
 -- One spelling per person. WoW Forever names have two parts ("Saphira Oakhallow") and the
@@ -426,7 +426,7 @@ local function getRow(i)
   return r
 end
 
-local RMASK = UI.MEDIA .. "UI\\rmask5"     -- CCMessenger\Media (the Messenger's own kit, also inside Command Center)
+local RMASK = UI.MEDIA .. "UI\\rmask5"     -- the folder's Media (the Messenger's own kit, also inside Command Center)
 local RRING = UI.MEDIA .. "UI\\rring5"
 local BUB, GAP = 40, 12
 local function contactBubble(i)
@@ -589,7 +589,7 @@ function renderList()
     win.selAll:SetText(all and "None" or "All")
   end
   local unread = S:UnreadMail()
-  win.title:SetText(unread > 0 and ("Messenger (" .. unread .. ")") or "Messenger")
+  win.title:SetText(unread > 0 and ("Psst! (" .. unread .. ")") or "Psst!")
 end
 
 -- chat bubbles -------------------------------------------------------------
@@ -798,7 +798,7 @@ local function send()
 end
 
 local function build()
-  win = UI:Window("CC_Messenger", "Messenger", WIN_W, WIN_H)
+  win = UI:Window("CC_Messenger", "Psst!", WIN_W, WIN_H)
   win:HookScript("OnMouseDown", function() if S.LookupPending then S:LookupPending() end end)
   -- left: conversations ------------------------------------------------------
   local left = UI:Panel(win, LIST_W, WIN_H - 56, { 0.03, 0.03, 0.04, 0.9 })
@@ -975,7 +975,7 @@ local function build()
   UI:Tip(win.smart.close, "Hide suggestions", "Until the next new message.")
   win.smart.btns = {}
   win.smart:Hide()
-  win.chatEmpty = UI:Text(right, "|cffffd100Messenger|r\n\n|cffaaaaaaYour whispers show up here as chats.\nPick one on the left, or type a name in the search box to whisper someone.\nWhispers are only kept on this computer.|r", "normal", "CENTER")
+  win.chatEmpty = UI:Text(right, "|cffffd100Psst!|r\n\n|cffaaaaaaYour whispers show up here as chats.\nPick one on the left, or type a name in the search box to whisper someone.\nWhispers are only kept on this computer.|r", "normal", "CENTER")
   win.chatEmpty:SetPoint("CENTER")
   win:HookScript("OnShow", function() renderList(); renderChat(true) end)
   win:HookScript("OnHide", function() if selMode then setSelMode(false) end end)
@@ -991,7 +991,7 @@ local function build()
   grip:SetSize(16, 16); grip:SetPoint("BOTTOMRIGHT", -3, 3); grip:SetFrameLevel(win:GetFrameLevel() + 20)
   grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
   grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
-  UI:Tip(grip, "Resize", "Drag to make the Messenger window bigger or smaller.")
+  UI:Tip(grip, "Resize", "Drag to make the Psst! window bigger or smaller.")
   grip:SetScript("OnMouseDown", function(self)
     local cx = GetCursorPosition()
     self.start = { x = cx, scale = win:GetScale() or 1 }
@@ -1041,7 +1041,7 @@ function S:ShowMailbox() S:ShowMessenger() end
 S:Listen("ROSTER", function() refreshSoon() end)
 S:Listen("MSGR_STYLE", function() S.MsgInvalidate(); refreshSoon() end)
 
-S:AddCommand("msg", "[name]", "Messenger: your whispers (or a chat with someone)", function(arg)
+S:AddCommand("msg", "[name]", "Psst!: your whispers (or a chat with someone)", function(arg)
   S:ShowMessenger(arg and S.Trim(arg) ~= "" and arg or nil)
 end)
 
