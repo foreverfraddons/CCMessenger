@@ -1,7 +1,9 @@
 name: Release
 # Uploads Psst! to CurseForge (project 1903054, in PsstMessenger/PsstMessenger.toc). Needs the repository secret CF_API_KEY.
 # Runs on every push to main that changes PsstMessenger/**, and by hand (Actions -> Release -> Run workflow).
-# The toc's version goes out as it is the first time (tag vX.Y.Z-beta); when that tag already exists the patch is bumped.
+# Full releases (tag vX.Y.Z) since 2026-12-25 16:40 - Jeffrey: switch from beta to release. Repository variable
+# RELEASE_TYPE=beta goes back to betas (tag vX.Y.Z-beta). The toc's version goes out as it is when its tag doesn't
+# exist yet; when it does, the patch is bumped. The packager reads the release type from the tag name.
 on:
   workflow_dispatch:
   push:
@@ -33,17 +35,19 @@ jobs:
           grep -v '^#' PsstMessenger/PsstMessenger.toc | tr -d '\r' | sed '/^$/d' | while read -r f; do [ -f "PsstMessenger/$f" ] || { echo "::error::toc lists missing $f"; exit 1; }; done
       - name: Version and tag
         id: v
+        env:
+          SUFFIX: ${{ vars.RELEASE_TYPE == 'beta' && '-beta' || '' }}
         run: |
           git pull --rebase origin main
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           cur=$(grep '^## Version:' PsstMessenger/PsstMessenger.toc | sed 's/## Version: *//' | tr -d '\r')
-          if git tag --points-at HEAD | grep -qx "v$cur-beta"; then
-            echo "v$cur-beta is already on this commit - packaging it again"
-            echo "tag=v$cur-beta" >> "$GITHUB_OUTPUT"
+          if git tag --points-at HEAD | grep -qx "v$cur$SUFFIX"; then
+            echo "v$cur$SUFFIX is already on this commit - packaging it again"
+            echo "tag=v$cur$SUFFIX" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if git rev-parse -q --verify "refs/tags/v$cur-beta" > /dev/null; then
+          if git rev-parse -q --verify "refs/tags/v$cur$SUFFIX" > /dev/null; then
             IFS=. read -r a b c <<< "$cur"
             new="$a.$b.$((c + 1))"
             sed -i "s/^## Version: .*/## Version: $new/" PsstMessenger/PsstMessenger.toc
@@ -51,9 +55,9 @@ jobs:
           else
             new="$cur"
           fi
-          git tag "v$new-beta"
-          git push --atomic origin HEAD:main "refs/tags/v$new-beta"
-          echo "tag=v$new-beta" >> "$GITHUB_OUTPUT"
+          git tag "v$new$SUFFIX"
+          git push --atomic origin HEAD:main "refs/tags/v$new$SUFFIX"
+          echo "tag=v$new$SUFFIX" >> "$GITHUB_OUTPUT"
       # The packager won't package a branch push whose commit carries a tag ("Found future tag": it waits for
       # the tag's own push, which GitHub doesn't send for tags a workflow pushes), so run it as a manual run.
       - name: Package and upload to CurseForge
