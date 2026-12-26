@@ -4,7 +4,7 @@
 local _, own = ...
 local S = own.S          -- Command Center's S when it is installed, the Messenger's own otherwise
 if not S then return end  -- an older Command Center with the Messenger built in is running it (see Host.lua)
-if S.ModuleRev then S:ModuleRev("MessengerPrefs", 12) end
+if S.ModuleRev then S:ModuleRev("MessengerPrefs", 13) end
 local UI = own.UI          -- the Messenger's own UI kit (UI.lua), also inside Command Center
 
 S.MSG_PRESETS = {
@@ -246,6 +246,11 @@ function S:BuildMessengerSettings(parent, width)
     tonumber(g.msgHeadSize) or 46, function(v) g.msgHeadSize = v; if own.PU then own.PU.Layout() end end)
   f.hsize:SetPoint("TOPLEFT", 340, y + 2)
   y = y - 30
+  -- (2.2.1) on unless turned off
+  chk("Hide offline Battle.net friends", 0, y, function() return g.msgHideOfflineBN ~= false end,
+    function(v) g.msgHideOfflineBN = v and true or false; S:Fire("PLAYER_INFO") end,
+    "Battle.net friends who are offline don't show in your contacts or the name search. Your chats with them stay.")
+  y = y - 26
   f.checks = checks
   -- EllesmereUI installed: the Messenger's windows can take its look (Ellesmere.lua)
   local EM = own.EM
@@ -337,7 +342,7 @@ end
 
 function S:ShowMessengerSettings()
   if not prefsWin then
-    prefsWin = UI:Window("CC_MessengerSettings", "Psst! settings", 500, 630)
+    prefsWin = UI:Window("CC_MessengerSettings", "Psst! settings", 500, 656)
     prefsWin.body = S:BuildMessengerSettings(prefsWin, 450)
     prefsWin.body:SetPoint("TOPLEFT", 26, -40)
   end

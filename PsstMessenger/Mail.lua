@@ -3,7 +3,7 @@
 local _, own = ...
 local S = own.S          -- Command Center's S when it is installed, the Messenger's own otherwise
 if not S then return end  -- an older Command Center with the Messenger built in is running it (see Host.lua)
-if S.ModuleRev then S:ModuleRev("Messenger", 14) end
+if S.ModuleRev then S:ModuleRev("Messenger", 15) end
 local UI = own.UI          -- the Messenger's own UI kit (UI.lua), also inside Command Center
 
 -- One spelling per person. WoW Forever names have two parts ("Saphira Oakhallow") and the
@@ -1540,7 +1540,9 @@ local function candidates()
   -- (2.2.0) Battle.net friends (their BattleTag: a Battle.net chat), online first
   local bn = S.BNFriends and S.BNFriends() or {}
   for _, a in ipairs(bn) do if a.online then add(a.tag, "bnet", a.tag) end end
-  for _, a in ipairs(bn) do if not a.online then add(a.tag, "bnet", a.tag) end end
+  if S.db.global.msgHideOfflineBN == false then   -- (2.2.1) offline ones only when that setting is off
+    for _, a in ipairs(bn) do if not a.online then add(a.tag, "bnet", a.tag) end end
+  end
   local g = GetNumGroupMembers and GetNumGroupMembers() or 0
   for i = 1, g do
     local unit = (IsInRaid and IsInRaid()) and ("raid" .. i) or ("party" .. i)

@@ -7,7 +7,7 @@
 local _, own = ...
 local S = own.S          -- Command Center's S when it is installed, the Messenger's own otherwise
 if not S then return end  -- an older Command Center with the Messenger built in is running it (see Host.lua)
-if S.ModuleRev then S:ModuleRev("MessengerPlayers", 9) end
+if S.ModuleRev then S:ModuleRev("MessengerPlayers", 10) end
 local UI = own.UI          -- the Messenger's own UI kit (UI.lua), also inside Command Center
 
 local function G() return S.db.global end
@@ -1465,11 +1465,12 @@ function S.Contacts()
   local have = {}
   for _, o in ipairs(out) do have[key(o.name)] = true end
   local offline = {}
+  local hideOff = G().msgHideOfflineBN ~= false   -- (2.2.1) setting, on unless turned off
   for _, a in ipairs(bnAccounts()) do
     if not have[key(a.tag)] then
       have[key(a.tag)] = true
       if a.online then out[#out + 1] = { name = a.tag, t = math.max(lastActive(a.tag), time() - 120) }
-      else offline[#offline + 1] = a.tag end
+      elseif not hideOff then offline[#offline + 1] = a.tag end
     end
   end
   table.sort(out, function(a, b) if a.t ~= b.t then return a.t > b.t end return a.name < b.name end)
