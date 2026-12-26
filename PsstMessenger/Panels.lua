@@ -7,7 +7,7 @@
 local _, own = ...
 local S = own.S
 if not S then return end
-if S.ModuleRev then S:ModuleRev("MessengerPanels", 7) end
+if S.ModuleRev then S:ModuleRev("MessengerPanels", 8) end
 local UI, K, A = own.UI, own.K, own.A
 local P = {}
 own.P = P
@@ -45,7 +45,7 @@ if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then pcall(C_ChatInfo.Re
 elseif RegisterAddonMessagePrefix then pcall(RegisterAddonMessagePrefix, PREFIX) end
 local function online(who) local v = S.PersonOnline and S.PersonOnline(who); if v == nil and S.OnlineState then v = S.OnlineState(who) end; return v == true end
 local function sendTo(who, msg)
-  if not who or not online(who) then return end
+  if not who or (S.IsBN and S.IsBN(who)) or not online(who) then return end   -- (2.2.0) no addon messages over Battle.net
   local target = (S.MsgReplyTarget and S.MsgReplyTarget(who)) or who
   target = (S.MsgSendTarget and S.MsgSendTarget(target)) or target
   local f = (C_ChatInfo and C_ChatInfo.SendAddonMessage) or SendAddonMessage
@@ -221,7 +221,7 @@ function P.Thread(parent, opts)
       if not self.msg then return end
       GameTooltip:SetOwner(self, self.mine and "ANCHOR_LEFT" or "ANCHOR_RIGHT")
       GameTooltip:AddLine(date("%A %d %B, %H:%M", self.msg.time or 0), 1, 1, 1)
-      if not self.mine and self.msg.who and T.who and P.Main(self.msg.who) == T.who and self.msg.who ~= T.who then GameTooltip:AddLine("From " .. (S.Short and S.Short(self.msg.who) or self.msg.who), 1, 0.82, 0) end
+      if not self.mine and self.msg.who and T.who and P.Main(self.msg.who) == T.who and self.msg.who ~= T.who then GameTooltip:AddLine("From " .. ((S.DisplayName and S.DisplayName(self.msg.who)) or (S.Short and S.Short(self.msg.who)) or self.msg.who), 1, 0.82, 0) end
       GameTooltip:AddLine("Right-click: copy or delete", 0.55, 0.55, 0.55)
       GameTooltip:Show()
     end)
@@ -701,6 +701,10 @@ function P.ChatSettings(parent, opts)
   local a1 = link("Remove from inbox", function(w) if S.DeleteConversation then S:DeleteConversation(w) end; if opts.onRemoved then opts.onRemoved(w) end end)
   local a2 = link("Wipe history", function(w) if S.AskClearConversation then S:AskClearConversation(w) end end)
   local a3 = link("Block", function(w)
+    if S.IsBN and S.IsBN(w) then   -- (2.2.0) the game's ignore list is for characters
+      UI:Alert("To block a Battle.net friend, remove or block them in your Battle.net friends list (Social window).")
+      return
+    end
     UI:Confirm("Block " .. short(w) .. "? The game ignores them: no whispers, no invites.", function()
       local nm = S.MsgSendTarget and S.MsgSendTarget(w) or w
       if C_FriendList and C_FriendList.AddIgnore then pcall(C_FriendList.AddIgnore, nm) elseif AddIgnore then pcall(AddIgnore, nm) end

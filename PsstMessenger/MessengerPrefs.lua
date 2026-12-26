@@ -4,7 +4,7 @@
 local _, own = ...
 local S = own.S          -- Command Center's S when it is installed, the Messenger's own otherwise
 if not S then return end  -- an older Command Center with the Messenger built in is running it (see Host.lua)
-if S.ModuleRev then S:ModuleRev("MessengerPrefs", 11) end
+if S.ModuleRev then S:ModuleRev("MessengerPrefs", 12) end
 local UI = own.UI          -- the Messenger's own UI kit (UI.lua), also inside Command Center
 
 S.MSG_PRESETS = {
@@ -100,7 +100,7 @@ end
 -- the per-person menu (from the chat header bell or right-clicking a chat)
 function S:MsgPersonMenu(who, anchor)
   local p = S:MsgPerson(who) or {}
-  local items = { { text = "Alerts for " .. S.Short(who), title = true },
+  local items = { { text = "Alerts for " .. (S.DisplayName and S.DisplayName(who) or S.Short(who)), title = true },
     { text = "Use my default (" .. MODE_TEXT[S:MsgCfg().notify] .. ")", checked = p.notify == nil, func = function() S:SetMsgPerson(who, "notify", "default") end } }
   for _, k in ipairs({ "popup", "badge", "off" }) do
     items[#items + 1] = { text = MODE_TEXT[k], checked = p.notify == k, func = function() S:SetMsgPerson(who, "notify", k) end }
@@ -225,10 +225,10 @@ function S:BuildMessengerSettings(parent, width)
   y = y - 26
   chk("Chat heads for minimised chats", 0, y, function() return g.msgHeads ~= false end, function(v) g.msgHeads = v and true or false; if own.PU then own.PU.Layout() end end)
   chk("Hide whispers from your chat box", 230, y, function() return g.msgWhispersHideChat ~= false end, function(v) g.msgWhispersHideChat = v and true or false end,
-    "They are all in Psst!.")
+    "They are all in Psst! - Battle.net whispers too.")
   y = y - 26
   chk("Send \"Seen\" and \"typing...\"", 0, y, function() return g.msgSendSeen ~= false end, function(v) g.msgSendSeen = v and true or false; g.msgSendTyping = g.msgSendSeen end,
-    "Players who also have Psst! see when you read their message and when you're typing. You see theirs either way.")
+    "Players who also have Psst! see when you read their message and when you're typing. You see theirs either way. (Not over Battle.net.)")
   chk("Record player history", 230, y, function() return g.msgHistory ~= false end, function(v) g.msgHistory = v and true or false end,
     "Trades, quests together, dungeons, raids, portals, summons and enchants with each player (History tab in their profile).")
   y = y - 26
@@ -317,7 +317,7 @@ function S:BuildMessengerSettings(parent, width)
     local list = {}
     for who in pairs(c.people) do
       local sm = S:MsgPersonSummary(who)
-      list[#list + 1] = S.Short(who) .. ((sm and sm ~= "") and (" |cff888888(" .. sm .. ")|r") or "")
+      list[#list + 1] = (S.DisplayName and S.DisplayName(who) or S.Short(who)) .. ((sm and sm ~= "") and (" |cff888888(" .. sm .. ")|r") or "")
     end
     table.sort(list)
     self.people:SetText("|cffffd100Per person:|r " .. (#list > 0 and table.concat(list, ", ") or

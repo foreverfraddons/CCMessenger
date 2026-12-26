@@ -3,7 +3,7 @@
 local _, own = ...
 local S = own.S          -- Command Center's S when it is installed, the Messenger's own otherwise
 if not S then return end  -- an older Command Center with the Messenger built in is running it (see Host.lua)
-if S.ModuleRev then S:ModuleRev("Messenger", 13) end
+if S.ModuleRev then S:ModuleRev("Messenger", 14) end
 local UI = own.UI          -- the Messenger's own UI kit (UI.lua), also inside Command Center
 
 -- One spelling per person. WoW Forever names have two parts ("Saphira Oakhallow") and the
@@ -35,6 +35,14 @@ local function capWords(t) return (t:gsub("(%S)(%S*)", function(a, b) return a:u
 function S.MsgResolve(n)
   n = MsgName(n)
   if type(n) ~= "string" or n == "" then return n end
+  -- (2.2.0) a BattleTag: the friend's own spelling
+  if S.IsBN and S.IsBN(n) then
+    local a = S.BNByTag and S.BNByTag(n)
+    if a then return a.tag end
+    local l = n:lower()
+    for _, k in ipairs(knownNames()) do if k:lower() == l then return k end end
+    return n
+  end
   local l = n:lower()
   local names = knownNames()
   -- the exact name (any case): use the spelling we know
@@ -56,7 +64,7 @@ function S:MailBody(rec)
   if not rec then return "" end
   -- a whisper the game flagged as potentially inappropriate, still hidden
   if rec.censored and not rec.placeholder then
-    return "|cffffd100Message from " .. S.Short(rec.who or "?") .. " is potentially inappropriate.|r |cff66bbff[Show message]|r"
+    return "|cffffd100Message from " .. ((S.DisplayName and rec.who and S.DisplayName(rec.who)) or S.Short(rec.who or "?")) .. " is potentially inappropriate.|r |cff66bbff[Show message]|r"
   end
   return rec.plain or ""
 end
@@ -207,6 +215,7 @@ function S:Conversation(name)
 end
 -- who a message in this conversation goes to: the character that whispered last
 function S.MsgReplyTarget(name)
+  if S.IsBN and S.IsBN(name) then return name end   -- (2.2.0) a Battle.net chat always answers over Battle.net
   local c = S:Conversation(name)
   local rt = (c and c.replyTo) or name
   -- that character is offline but another of theirs is on: talk to that one
@@ -387,7 +396,7 @@ local function getRow(i)
     if button == "RightButton" then
       local who = self.who
       UI:Menu(nil, {
-        { text = S.Short(who), title = true },
+        { text = S.DisplayName and S.DisplayName(who) or S.Short(who), title = true },
         { text = "View profile", func = function() if S.ShowProfile then S:ShowProfile(who) end end },
         { text = (S:MsgPerson(who) or {}).pinned and "Unpin from top" or "Pin to top", func = function()
           S:SetMsgPerson(who, "pinned", not (S:MsgPerson(who) or {}).pinned or "default"); refreshSoon()
@@ -414,7 +423,7 @@ local function getRow(i)
         { text = "Add friend", disabled = S.IsFriend and S:IsFriend(who), func = function() S:AddFriend(who) end },
         { text = "Whisper in game chat", disabled = S.PersonOnline and S.PersonOnline(who) == false, func = function() S:OpenWhisper(S.MsgReplyTarget(who)) end },
         { text = "Invite to group", disabled = S.PersonOnline and S.PersonOnline(who) == false, func = function() S:PartyInvite(S.MsgReplyTarget(who)) end },
-        { text = "Alerts for " .. S.Short(who) .. "...", func = function() C_Timer.After(0, function() S:MsgPersonMenu(who) end) end },
+        { text = "Alerts for " .. (S.DisplayName and S.DisplayName(who) or S.Short(who)) .. "...", func = function() C_Timer.After(0, function() S:MsgPersonMenu(who) end) end },
         { text = "|cffff5555Clear chat history|r", func = function() C_Timer.After(0, function() S:AskClearConversation(who) end) end },
       })
       return
@@ -607,7 +616,7 @@ local function getBubble(i)
     GameTooltip:AddLine(S.date(self.msg.time, "%A %B %d, %Y at %H:%M"), 1, 1, 1)
     if realSubject(self.msg) then GameTooltip:AddLine("About: " .. realSubject(self.msg), 1, 0.82, 0) end
     if self.msg.whisper then GameTooltip:AddLine("In-game whisper", 1, 0.5, 1) end
-    if self.msg.who and self.msg.who ~= ME() and active and self.msg.who ~= active then GameTooltip:AddLine("From " .. S.Short(self.msg.who), 1, 0.82, 0) end
+    if self.msg.who and self.msg.who ~= ME() and active and self.msg.who ~= active then GameTooltip:AddLine("From " .. (S.DisplayName and S.DisplayName(self.msg.who) or S.Short(self.msg.who)), 1, 0.82, 0) end
     GameTooltip:AddLine("Right-click for options", 0.5, 0.5, 0.5)
     GameTooltip:Show()
   end)
@@ -668,7 +677,7 @@ function renderChat(toBottom)
     if pi.bnet and pi.tag then bits[#bits + 1] = "|cff00aaff" .. pi.tag .. "|r" end
   end
   local rt = S.MsgReplyTarget and S.MsgReplyTarget(active)
-  if rt and rt ~= active then table.insert(bits, 1, "|cffffd100on " .. S.Short(rt) .. "|r") end
+  if rt and rt ~= active then table.insert(bits, 1, "|cffffd100on " .. (S.DisplayName and S.DisplayName(rt) or S.Short(rt)) .. "|r") end
   win.hStatus:SetText(#bits > 0 and table.concat(bits, "  |cff666666-|r  ") or "|cff888888Whispers|r")
   win.hWhisper:SetEnabled(on); win.hInvite:SetEnabled(on)
   win.hFriend:SetShown(not (S.IsFriend and S:IsFriend(active)))
@@ -728,7 +737,7 @@ function renderChat(toBottom)
     local txt
     if rs and rs.read then txt = "Seen " .. S.Ago(rs._t)
     elseif on then txt = "Sent"
-    else txt = "Sent - delivered when " .. S.Short(active) .. " logs in" end
+    else txt = "Sent - delivered when " .. (S.DisplayName and S.DisplayName(active) or S.Short(active)) .. " logs in" end
     win.status:ClearAllPoints(); win.status:SetPoint("TOPRIGHT", win.chatChild, "TOPRIGHT", -10, -(y - 4))
     win.status:SetText(txt); win.status:Show()
     y = y + 14
@@ -736,7 +745,7 @@ function renderChat(toBottom)
   if #msgs == 0 then
     ns = ns + 1
     local t = getSep(ns); t:ClearAllPoints(); t:SetPoint("TOP", win.chatChild, "TOP", 0, -40)
-    t:SetText("Say hi to " .. S.Short(active) .. "!\n|cff777777They need to be online to get a whisper.|r"); t:Show()
+    t:SetText("Say hi to " .. (S.DisplayName and S.DisplayName(active) or S.Short(active)) .. "!\n|cff777777They need to be online to get a whisper.|r"); t:Show()
   end
   local viewH = win.chatScroll:GetHeight() or 300
   win.chatChild:SetHeight(math.max(y + 6, viewH))
@@ -1178,6 +1187,22 @@ local rawName = {}        -- MsgName -> spelling from the last whisper event
 local function sendTarget(who) return MsgName(who) end
 function S:SendWhisper(who, text)
   if type(who) ~= "string" or who == "" or not text or text == "" then return end
+  -- (2.2.0) a Battle.net friend: Battle.net whisper to their account
+  if S.IsBN and S.IsBN(who) then
+    local id = S.BNIdOf and S.BNIdOf(who)
+    if not id then
+      UI:Alert((S.DisplayName and S.DisplayName(who) or who) .. " isn't on your Battle.net friends list any more, so the message can't be sent.")
+      return
+    end
+    if S.OnlineState and S.OnlineState(who) == false then
+      S:Print("|cffffd100" .. S.DisplayName(who) .. "|r is offline on Battle.net - the message wasn't sent.")
+      return
+    end
+    S.msgrSending = (S.msgrSending or 0) + 1
+    C_Timer.After(3, function() S.msgrSending = math.max(0, (S.msgrSending or 0) - 1) end)
+    if BNSendWhisper then BNSendWhisper(id, text) end
+    return
+  end
   local target = sendTarget(who)
   local alt = rawName[target]
   if alt and alt ~= target and alt:sub(-1) ~= "-" then pendingRetry[target:lower()] = { alt = alt, text = text, at = GetTime() } end
@@ -1231,18 +1256,17 @@ function S.MsgReveal(e, quiet)
     elseif not quiet then UI:Alert("The game didn't hand over the hidden text here - it's shown in your normal chat window now.\n\n(Hidden whispers from before a reload or relog can't be shown.)") end
   end)
 end
-S:On("CHAT_MSG_WHISPER", function(_, text, sender, ...)
-  if not S.db or not sender then return end
-  if issecretvalue and (issecretvalue(text) or issecretvalue(sender)) then return end
-  local lineID = select(9, ...)
+-- a whisper came in (in-game, or Battle.net with sender = the friend's BattleTag)
+local function incoming(text, sender, lineID, bnet)
   if issecretvalue and issecretvalue(lineID) then lineID = nil end
   local placeholder = type(text) == "string" and text:find("|Hcensoredmessage") and true or false
   local flagged = placeholder
   if not flagged and lineID and C_ChatInfo and C_ChatInfo.IsChatLineCensored then
     local ok, c = pcall(C_ChatInfo.IsChatLineCensored, lineID); flagged = ok and c == true
   end
-  rawName[MsgName(sender)] = sender
+  if not bnet then rawName[MsgName(sender)] = sender end
   local e, who = logWhisper(sender, false, text or "")
+  if bnet then e.bnet = true end
   if flagged then
     e.censored, e.placeholder, e.lineID = true, placeholder, lineID
     if S.db.global.msgHideCensored == false then S.MsgReveal(e, true) end
@@ -1263,18 +1287,46 @@ S:On("CHAT_MSG_WHISPER", function(_, text, sender, ...)
   end
   if mode == "popup" then S:MsgToast(who, oneLine(text or "", 110), nil) end   -- the preview box comes with the window / head
   S:PlayMsgSound(S:MsgSoundKey(who))
+end
+S:On("CHAT_MSG_WHISPER", function(_, text, sender, ...)
+  if not S.db or not sender then return end
+  if issecretvalue and (issecretvalue(text) or issecretvalue(sender)) then return end
+  incoming(text, sender, (select(9, ...)), false)
 end)
-S:On("CHAT_MSG_WHISPER_INFORM", function(_, text, target)
-  if not S.db or not target then return end
-  if issecretvalue and (issecretvalue(text) or issecretvalue(target)) then return end
-  local _, who = logWhisper(target, true, text or "")
-  if who then rawName[who] = rawName[who] or target end
+-- (2.2.0) Battle.net whispers: the friend's account id is the 13th value; their BattleTag keys the chat
+local function bnTagFrom(...)
+  local id = select(11, ...)
+  if issecretvalue and issecretvalue(id) then return nil end
+  return S.BNTagOf and S.BNTagOf(id)
+end
+S:On("CHAT_MSG_BN_WHISPER", function(_, text, sender, ...)
+  if not S.db then return end
+  if issecretvalue and issecretvalue(text) then return end
+  local tag = bnTagFrom(...)
+  if not tag then return end
+  incoming(text, tag, (select(9, ...)), true)
+end)
+local function outgoing(text, target, bnet)
+  local e, who = logWhisper(target, true, text or "")
+  if bnet and e then e.bnet = true end
+  if who and not bnet then rawName[who] = rawName[who] or target end
   if S.MarkHeardFrom then S.MarkHeardFrom(who) end   -- the game only confirms a whisper to someone online
   -- whispered from game chat (not the Messenger): open the Messenger on them
   if (S.msgrSending or 0) == 0 and S.db.global.msgOpenOnWhisper ~= false and not (win and win:IsShown() and active == (S.MainOf and S.MainOf(who) or who))
     and not (S.MsgIsViewing and S.MsgIsViewing(who)) then
     C_Timer.After(0, function() if S.MsgOpenQuiet then S.MsgOpenQuiet(who) else S:ShowMessenger(who) end end)
   end
+end
+S:On("CHAT_MSG_WHISPER_INFORM", function(_, text, target)
+  if not S.db or not target then return end
+  if issecretvalue and (issecretvalue(text) or issecretvalue(target)) then return end
+  outgoing(text, target, false)
+end)
+S:On("CHAT_MSG_BN_WHISPER_INFORM", function(_, text, target, ...)
+  if not S.db then return end
+  if issecretvalue and issecretvalue(text) then return end
+  local tag = bnTagFrom(...)
+  if tag then outgoing(text, tag, true) end
 end)
 S.notifyActions = S.notifyActions or {}   -- Command Center's bell (Notify.lua); not there on our own
 S.notifyActions.whisper = function(who) S:ShowMessenger(who) end
@@ -1285,11 +1337,25 @@ local function hideWhisper()
   return g and g.msgWhispersHideChat ~= false or false   -- on unless turned off: whispers live in the Messenger
 end
 -- (Game Master / developer whispers always stay in the chat box)
-S.AddChatFilter("CHAT_MSG_WHISPER", function(_, _, _, _, _, _, _, flag)
+-- (2.2.0) only hide what Psst! could keep: never a whisper whose text the game keeps secret
+local function secret(v) return issecretvalue and issecretvalue(v) end
+S.AddChatFilter("CHAT_MSG_WHISPER", function(_, _, text, sender, _, _, _, flag)
   if flag == "GM" or flag == "DEV" or flag == "GUIDE" then return false end
+  if secret(text) or secret(sender) then return false end
   return hideWhisper()
 end)
-S.AddChatFilter("CHAT_MSG_WHISPER_INFORM", function() return hideWhisper() end)
+S.AddChatFilter("CHAT_MSG_WHISPER_INFORM", function(_, _, text, target)
+  if secret(text) or secret(target) then return false end
+  return hideWhisper()
+end)
+-- (2.2.0) Battle.net whispers live in Psst! too (same setting)
+local function bnFilter(_, _, text, _, ...)
+  if secret(text) then return false end
+  if not bnTagFrom(...) then return false end   -- no friend tag found: Psst! couldn't keep it, so the chat box shows it
+  return hideWhisper()
+end
+S.AddChatFilter("CHAT_MSG_BN_WHISPER", bnFilter)
+S.AddChatFilter("CHAT_MSG_BN_WHISPER_INFORM", bnFilter)
 
 -- removing a chat from the inbox keeps its history: it comes back when they
 -- message you, you message them, or you open the chat again
@@ -1471,8 +1537,10 @@ local function candidates()
     local info = CF.GetFriendInfoByIndex and CF.GetFriendInfoByIndex(i)
     if info and info.name then add(info.name, "friend") end
   end
-  -- Battle.net friends playing WoW right now
-  for _, f in ipairs(S.BNetWoWFriends and S.BNetWoWFriends() or {}) do if f.wow then add(f.name, "bnet", f.tag) end end
+  -- (2.2.0) Battle.net friends (their BattleTag: a Battle.net chat), online first
+  local bn = S.BNFriends and S.BNFriends() or {}
+  for _, a in ipairs(bn) do if a.online then add(a.tag, "bnet", a.tag) end end
+  for _, a in ipairs(bn) do if not a.online then add(a.tag, "bnet", a.tag) end end
   local g = GetNumGroupMembers and GetNumGroupMembers() or 0
   for i = 1, g do
     local unit = (IsInRaid and IsInRaid()) and ("raid" .. i) or ("party" .. i)

@@ -10,7 +10,7 @@
 local _, own = ...
 local S = own.S
 if not S then return end
-if S.ModuleRev then S:ModuleRev("MessengerDock", 9) end
+if S.ModuleRev then S:ModuleRev("MessengerDock", 10) end
 local UI, K, A, P = own.UI, own.K, own.A, own.P
 local D = {}
 own.D = D
@@ -254,9 +254,19 @@ local function grab(eb)
     catching = false
     if (InCombatLockdown and InCombatLockdown()) or not eb:IsShown() then return end
     local ok, ct = pcall(eb.GetAttribute, eb, "chatType")
-    if not ok or ct ~= "WHISPER" then return end
+    if not ok or (ct ~= "WHISPER" and ct ~= "BN_WHISPER") then return end
     local ok2, who = pcall(eb.GetAttribute, eb, "tellTarget")
     if not ok2 or type(who) ~= "string" or who == "" or (issecretvalue and issecretvalue(who)) then return end
+    -- (2.2.0) replying to a Battle.net friend: the box holds their account name; Psst! keys them by BattleTag
+    if ct == "BN_WHISPER" then
+      local okid, id = pcall(function()
+        if BNet_GetBNetIDAccount then return BNet_GetBNetIDAccount(who) end
+        if GetAutoCompletePresenceID then return GetAutoCompletePresenceID(who) end
+      end)
+      local tag = okid and id and S.BNTagOf and S.BNTagOf(id)
+      if not tag then return end
+      who = tag
+    end
     -- (nothing is written to the game's box: its chat type stays Blizzard's own. Our box simply
     -- takes the keyboard and the game's box closes the way it always does when it loses focus.)
     local text = eb:GetText() or ""

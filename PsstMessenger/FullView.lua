@@ -7,7 +7,7 @@
 local _, own = ...
 local S = own.S
 if not S then return end
-if S.ModuleRev then S:ModuleRev("MessengerFullView", 7) end
+if S.ModuleRev then S:ModuleRev("MessengerFullView", 8) end
 local UI, K, A, P = own.UI, own.K, own.A, own.P
 local FV = {}
 own.FV = FV
@@ -277,7 +277,7 @@ function FV.Render()
   f.name:SetText(short(who) .. "  |cff8a8a8a" .. (f.open == "card" and "^" or "v") .. "|r")
   local line = K.InfoLine(who)
   local rt = S.MsgReplyTarget and S.MsgReplyTarget(who)
-  if rt and S.MsgName and S.MsgName(rt) ~= who then line = "on " .. (S.Short and S.Short(rt) or rt) .. (line ~= "" and (" - " .. line) or "") end
+  if rt and S.MsgName and S.MsgName(rt) ~= who then line = "on " .. ((S.DisplayName and S.DisplayName(rt)) or (S.Short and S.Short(rt)) or rt) .. (line ~= "" and (" - " .. line) or "") end
   f.info:SetText(line)
   f.thread:Render(false)
   if f.open == "card" then f.card:Refresh() elseif f.open == "settings" then f.sett:Refresh() end

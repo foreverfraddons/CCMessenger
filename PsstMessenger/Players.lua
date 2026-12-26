@@ -7,7 +7,7 @@
 local _, own = ...
 local S = own.S          -- Command Center's S when it is installed, the Messenger's own otherwise
 if not S then return end  -- an older Command Center with the Messenger built in is running it (see Host.lua)
-if S.ModuleRev then S:ModuleRev("MessengerPlayers", 8) end
+if S.ModuleRev then S:ModuleRev("MessengerPlayers", 9) end
 local UI = own.UI          -- the Messenger's own UI kit (UI.lua), also inside Command Center
 
 local function G() return S.db.global end
@@ -120,6 +120,99 @@ local function fromBNet(name)
   for _, f in ipairs(bnetFriends()) do if same(f.name, name) then return f end end
 end
 
+---------------------------------------------------------------------------
+-- (2.2.0) Battle.net friends as chat partners. A Battle.net chat is keyed by the friend's
+-- BattleTag ("Name#1234"): character names never have a "#", and the tag stays the same
+-- whatever they play. Shown by the BattleTag's name part (never the real name, so nothing
+-- private shows on stream). All Battle.net friends count as contacts.
+---------------------------------------------------------------------------
+local function isBN(n) return type(n) == "string" and not (issecretvalue and issecretvalue(n)) and n:find("#%d+$") ~= nil end
+S.IsBN = isBN
+local bnCache, bnAt = {}, -1
+-- every Battle.net friend: { tag, id, online, client, char, area, level, class, race, faction, note, status, mobile }
+local function bnAccounts()
+  local t = GetTime and GetTime() or 0
+  if bnAt >= 0 and t - bnAt < 5 then return bnCache end   -- BN_* events reset bnAt (below)
+  bnAt = t
+  local out = {}
+  local n = (BNGetNumFriends and BNGetNumFriends()) or 0
+  for i = 1, n do
+    local ok, acc = pcall(function() return C_BattleNet and C_BattleNet.GetFriendAccountInfo and C_BattleNet.GetFriendAccountInfo(i) end)
+    if ok and type(acc) == "table" and type(acc.battleTag) == "string" and acc.battleTag ~= "" and not (issecretvalue and issecretvalue(acc.battleTag)) then
+      local ga = type(acc.gameAccountInfo) == "table" and acc.gameAccountInfo or {}
+      local online = acc.gameAccountInfo and ga.isOnline
+      if online == nil then online = acc.isOnline end
+      local inWoW = ga.clientProgram == (BNET_CLIENT_WOW or "WoW") and ga.characterName and ga.characterName ~= ""
+      out[#out + 1] = {
+        tag = acc.battleTag, id = acc.bnetAccountID, online = online and true or false,
+        client = ga.clientProgram, mobile = ga.clientProgram == "BSAp" or acc.isMobile or nil,
+        char = inWoW and (ga.characterName .. ((ga.realmName and ga.realmName ~= "" and ga.realmName ~= GetRealmName()) and ("-" .. ga.realmName) or "")) or nil,
+        area = inWoW and clean(ga.areaName) or nil, level = inWoW and ga.characterLevel or nil, class = inWoW and ga.className or nil,
+        race = inWoW and ga.raceName or nil, faction = inWoW and ga.factionName or nil, rich = clean(ga.richPresence),
+        note = clean(acc.note), status = acc.isAFK and "Away" or acc.isDND and "Busy" or nil,
+      }
+    end
+  end
+  bnCache = out
+  return out
+end
+S.BNFriends = bnAccounts
+local function bnByTag(tag)
+  if not isBN(tag) then return nil end
+  local l = tag:lower()
+  for _, a in ipairs(bnAccounts()) do if a.tag:lower() == l then return a end end
+end
+S.BNByTag = bnByTag
+-- bnetAccountID -> BattleTag (whisper events carry the id)
+function S.BNTagOf(id)
+  if not id or (issecretvalue and issecretvalue(id)) then return nil end
+  local ok, acc = pcall(function() return C_BattleNet and C_BattleNet.GetAccountInfoByID and C_BattleNet.GetAccountInfoByID(id) end)
+  if ok and type(acc) == "table" and type(acc.battleTag) == "string" and acc.battleTag ~= "" and not (issecretvalue and issecretvalue(acc.battleTag)) then return acc.battleTag end
+  for _, a in ipairs(bnAccounts()) do if a.id == id then return a.tag end end
+end
+function S.BNIdOf(tag) local a = bnByTag(tag); return a and a.id end
+-- (2.2.0) Invite on a Battle.net chat: invite the WoW character they're on right now
+do
+  local partyInvite = S.PartyInvite
+  if partyInvite then
+    function S:PartyInvite(name, ...)
+      if isBN(name) then
+        local a = bnByTag(name)
+        if a and a.online and a.char then return partyInvite(self, a.char, ...) end
+        S:Print("|cffffd100" .. S.DisplayName(name) .. "|r isn't on a WoW character right now, so they can't be invited.")
+        return
+      end
+      return partyInvite(self, name, ...)
+    end
+  end
+  -- "Whisper in game chat" on a Battle.net chat: the game's Battle.net whisper to them
+  local openWhisper = S.OpenWhisper
+  if openWhisper then
+    function S:OpenWhisper(name, ...)
+      if isBN(name) then
+        local id = S.BNIdOf(name)
+        local ok, acc = pcall(function() return id and C_BattleNet and C_BattleNet.GetAccountInfoByID and C_BattleNet.GetAccountInfoByID(id) end)
+        local tell = ChatFrame_SendBNetTell or (ChatFrameUtil and ChatFrameUtil.SendBNetTell)
+        if ok and type(acc) == "table" and acc.accountName and tell then pcall(tell, acc.accountName) return end
+        if S.ShowMessenger then S:ShowMessenger(name) end
+        return
+      end
+      return openWhisper(self, name, ...)
+    end
+  end
+end
+-- what they're doing right now, in one line ("WoW: Karl Felgrin - Orgrimmar", "In the Battle.net app")
+local CLIENTS = { App = "In the Battle.net app", BSAp = "On their phone (Battle.net app)", WoW = "Playing WoW", WTCG = "Playing Hearthstone",
+  Hero = "Playing Heroes of the Storm", Pro = "Playing Overwatch", S2 = "Playing StarCraft II", D3 = "Playing Diablo III", Fen = "Playing Diablo IV",
+  ANBS = "Playing Diablo Immortal", ODIN = "Playing Call of Duty", W3 = "Playing Warcraft III", WLBY = "Playing Warcraft Rumble" }
+function S.BNActivity(tag)
+  local a = type(tag) == "table" and tag or bnByTag(tag)
+  if not a then return nil end
+  if not a.online then return "Offline" end
+  if a.char then return "Playing WoW as " .. short(a.char) .. (a.area and (" - " .. a.area) or "") end
+  return CLIENTS[a.client or ""] or (a.rich and a.rich ~= "" and a.rich) or "Online"
+end
+
 local whoCache = {}
 local function fromWho(name) return whoCache[short(name):lower()] end
 
@@ -133,6 +226,22 @@ end
 
 -- everything we know, newest source wins
 function S.PlayerInfo(name)
+  if isBN(name) then
+    local a = bnByTag(name)
+    local info = { name = name, bnet = true, bnAccount = true, tag = name }
+    if a then
+      info.online, info.client, info.status, info.note = a.online, a.client, a.status, a.note
+      info.char, info.area, info.level, info.class, info.race, info.faction = a.char, a.area, a.level, a.class, a.race, a.faction
+      info.activity = S.BNActivity(a)
+    else info.notFriend = true end
+    if info.class and LOCALIZED_CLASS_NAMES_MALE then
+      for tok, nm in pairs(LOCALIZED_CLASS_NAMES_MALE) do if nm == info.class then info.classFile = tok end end
+      if not info.classFile and LOCALIZED_CLASS_NAMES_FEMALE then
+        for tok, nm in pairs(LOCALIZED_CLASS_NAMES_FEMALE) do if nm == info.class then info.classFile = tok end end
+      end
+    end
+    return info
+  end
   local info = { name = name }
   local function merge(t) if t then for k, v in pairs(t) do if v ~= nil and v ~= "" then info[k] = v end end end end
   local mem = memory()[short(name or "")]
@@ -159,6 +268,7 @@ end
 function S:IsFriend(name) return fromFriends(name) ~= nil end
 function S:AddFriend(name)
   if not name then return end
+  if isBN(name) then S:Print("|cffffd100" .. S.DisplayName(name) .. "|r is already a Battle.net friend.") return end
   local target = S.TargetName and S.TargetName(name) or short(name)
   local ok = pcall(function()
     if C_FriendList and C_FriendList.AddFriend then C_FriendList.AddFriend(target) elseif AddFriend then AddFriend(target) end
@@ -318,7 +428,7 @@ function S.ForgetBlockedReports()
 end
 -- only call from a click / key handler
 function S:WhoLookup(name, auto)
-  if not name then return end
+  if not name or isBN(name) then return end
   whoWanted = short(name); whoAt = now()
   tried[whoWanted:lower()] = now()
   hookPanels(); snapshotPanels()
@@ -337,7 +447,7 @@ function S:WhoLookup(name, auto)
 end
 -- do we still need to look this person up?
 local function needsLookup(name)
-  if not name or same(name, S.me) then return false end
+  if not name or same(name, S.me) or isBN(name) then return false end
   local k = short(name):lower()
   local w = whoCache[k]
   if w and w.whoAt and time() - w.whoAt < 1800 then return false end
@@ -390,6 +500,7 @@ function S.MarkHeardFrom(name)
 end
 function S.OnlineState(name)
   if not name then return nil end
+  if isBN(name) then local a = bnByTag(name); if a then return a.online end return nil end
   local k = short(name):lower()
   local c = stateCache[k]
   local t = now()
@@ -448,9 +559,11 @@ local function hash(s)
   return h
 end
 local function customPics() local g = G(); g.avatars = type(g.avatars) == "table" and g.avatars or {}; return g.avatars end
+S.BN_PICTURE = "Interface\\FriendsFrame\\Battlenet-Battleneticon"
 function S.AvatarFor(name)
   local c = S.db and customPics()[short(name):lower()]
   if c then return (type(c) == "string" and not c:find("\\")) and ("Interface\\Icons\\" .. c) or c end
+  if isBN(name) then return S.BN_PICTURE end
   return "Interface\\Icons\\" .. PICS[hash(short(name)) % #PICS + 1]
 end
 function S.SetCustomAvatar(name, icon)
@@ -475,7 +588,8 @@ function S.SetAvatar(tex, name)
     end
     local mem = memory()[short(name)]
     local cf = mem and mem.classFile
-    if not cf and S.Member then local m = S:Member(name); cf = m and m.classFile end
+    if isBN(name) then cf = S.PlayerInfo(name).classFile    -- the character they're on right now
+    elseif not cf and S.Member then local m = S:Member(name); cf = m and m.classFile end
     local co = cf and CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[cf]
     if co then b:SetTexture("Interface\\TargetingFrame\\UI-Classes-Circles"); b:SetTexCoord(co[1], co[2], co[3], co[4]); b:Show() else b:Hide() end
   end
@@ -515,7 +629,11 @@ function S:RefreshPlayer()
   if i.level and i.level ~= 0 then line[#line + 1] = "Level " .. i.level end
   if i.race then line[#line + 1] = i.race end
   if i.class then line[#line + 1] = "|cff" .. hex .. i.class .. "|r" end
-  pwin.sub:SetText(#line > 0 and table.concat(line, " ") or "|cff888888Level, race and class unknown - target them, group up or press Look up|r")
+  if i.bnAccount then
+    pwin.sub:SetText("|cff82c5ffBattle.net friend|r" .. (#line > 0 and ("  |cff888888-|r  " .. table.concat(line, " ")) or ""))
+  else
+    pwin.sub:SetText(#line > 0 and table.concat(line, " ") or "|cff888888Level, race and class unknown - target them, group up or press Look up|r")
+  end
   local rows = {}
   local function add(k, v) if v and v ~= "" then rows[#rows + 1] = { k, v } end end
   local status
@@ -523,8 +641,13 @@ function S:RefreshPlayer()
   elseif i.online == false then status = "|cff999999Offline|r" .. (i.days and i.days > 0 and (" (" .. math.floor(i.days) .. " days)") or "")
   else status = "|cff999999Not sure|r" end
   add("Status", status)
-  local oc = S.OnlineChar and S.OnlineChar(who)
-  if oc and short(oc):lower() ~= short(who):lower() then add("Playing", "|cff55ff55Online on " .. short(oc) .. "|r") end
+  if i.bnAccount then
+    if i.notFriend then add("Battle.net", "|cff999999Not on your Battle.net friends list any more|r") end
+    if i.activity and i.online then add("Playing", "|cff55ff55" .. i.activity .. "|r") end
+  else
+    local oc = S.OnlineChar and S.OnlineChar(who)
+    if oc and short(oc):lower() ~= short(who):lower() then add("Playing", "|cff55ff55Online on " .. short(oc) .. "|r") end
+  end
   add("Guild", i.guild and ("<" .. i.guild .. ">" .. (i.guildRank and ("  |cff888888" .. i.guildRank .. "|r") or "")))
   add("Where", i.area)
   add("Faction", i.faction)
@@ -650,6 +773,11 @@ S.ShowProfile = S.ShowPlayer          -- every "View profile" lands here
 for _, ev in ipairs({ "FRIENDLIST_UPDATE", "BN_FRIEND_INFO_CHANGED", "BN_FRIEND_ACCOUNT_ONLINE", "BN_FRIEND_ACCOUNT_OFFLINE",
   "GROUP_ROSTER_UPDATE", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "GUILD_ROSTER_UPDATE" }) do
   S:On(ev, function()
+    if ev:find("^BN_") then
+      bnAt = -1   -- (2.2.0) Battle.net friend came on / went off / changed: lists and dots follow
+      if S.MsgInvalidate then S.MsgInvalidate() end
+      S:Fire("PLAYER_INFO")
+    end
     if pwin and pwin:IsShown() then S:RefreshPlayer() end
     -- learn about people as we see them
     if ev == "PLAYER_TARGET_CHANGED" or ev == "UPDATE_MOUSEOVER_UNIT" then
@@ -987,6 +1115,7 @@ end
 -- what to show for a name: main's nickname > main's name (for alts) > own nickname > name
 function S.DisplayName(name)
   if not name then return "?" end
+  if isBN(name) then return S.NicknameOf(name) or (name:gsub("#%d+$", "")) end
   local main = S.MainOf(name)
   return S.NicknameOf(main) or S.NicknameOf(name) or short(main)
 end
@@ -1161,6 +1290,7 @@ end
 do
   local colorName = S.ColorName
   function S:ColorName(name)
+    if isBN(name) and S.db then return "|cff82c5ff" .. S.DisplayName(name) .. "|r" end
     local s = colorName(self, name)
     if not name or not S.db then return s end
     local shown = S.DisplayName(name)
@@ -1291,6 +1421,7 @@ local function ctTable()
 end
 function S.IsContact(name)
   if not name or not S.db then return false end
+  if isBN(name) and bnByTag(name) then return true end   -- (2.2.0) Battle.net friends are always contacts
   return ctTable()[key(S.MainOf(name))] ~= nil
 end
 function S.AddContact(name)
@@ -1301,6 +1432,10 @@ function S.AddContact(name)
 end
 function S.RemoveContact(name)
   if not name then return end
+  if isBN(name) and bnByTag(name) then
+    S:Print("Battle.net friends are always contacts - remove |cffffd100" .. S.DisplayName(name) .. "|r from your Battle.net friends to take them off.")
+    return
+  end
   ctTable()[key(S.MainOf(name))] = nil
   S:Fire("MSGR_STYLE"); S:Fire("PLAYER_INFO")
 end
@@ -1326,9 +1461,22 @@ function S.Contacts()
   for _, rec in pairs(ctTable()) do
     if type(rec) == "table" and rec.name then out[#out + 1] = { name = S.MainOf(rec.name), t = lastActive(rec.name, rec) } end
   end
+  -- (2.2.0) Battle.net friends: online ones by last activity with the rest; offline ones at the end
+  local have = {}
+  for _, o in ipairs(out) do have[key(o.name)] = true end
+  local offline = {}
+  for _, a in ipairs(bnAccounts()) do
+    if not have[key(a.tag)] then
+      have[key(a.tag)] = true
+      if a.online then out[#out + 1] = { name = a.tag, t = math.max(lastActive(a.tag), time() - 120) }
+      else offline[#offline + 1] = a.tag end
+    end
+  end
   table.sort(out, function(a, b) if a.t ~= b.t then return a.t > b.t end return a.name < b.name end)
+  table.sort(offline, function(a, b) return a:lower() < b:lower() end)
   local names = {}
   for i, o in ipairs(out) do names[i] = o.name end
+  for _, n in ipairs(offline) do names[#names + 1] = n end
   return names
 end
 function S:AskAddContact()

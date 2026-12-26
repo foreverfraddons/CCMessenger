@@ -6,7 +6,7 @@
 local _, own = ...
 local S = own.S
 if not S then return end
-if S.ModuleRev then S:ModuleRev("MessengerLook", 6) end
+if S.ModuleRev then S:ModuleRev("MessengerLook", 7) end
 local UI = own.UI
 local K = {}
 own.K = K
@@ -479,6 +479,13 @@ function K.InfoLine(name)
   local on = S.PersonOnline and S.PersonOnline(name)
   if on == nil and S.OnlineState then on = S.OnlineState(name) end
   if on == true then bits[#bits + 1] = "|cff40ff59Online|r" elseif on == false then bits[#bits + 1] = "Offline" end
+  -- (2.2.0) a Battle.net friend: Battle.net, and what they're doing ("Playing WoW as Karl - Orgrimmar")
+  if pi.bnAccount then
+    bits[#bits + 1] = "|cff82c5ffBattle.net|r"
+    if on and pi.activity then bits[#bits + 1] = pi.activity end
+    if pi.notFriend then bits[#bits + 1] = "not a friend any more" end
+    return table.concat(bits, " - "), pi
+  end
   if pi.level and pi.level ~= 0 then bits[#bits + 1] = pi.level .. (pi.class and (" " .. pi.class) or "") end
   if on and pi.area then bits[#bits + 1] = pi.area end
   if pi.guild then bits[#bits + 1] = pi.guild end
