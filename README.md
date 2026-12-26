@@ -1,5 +1,7 @@
 # Psst!
 
+> **All rights reserved.** You may install Psst! and use it for your own play. Copying, changing or reusing its code, designs, artwork or texts, or uploading it anywhere else, is not allowed without written permission. See [LICENSE](LICENSE).
+
 Your whispers in WoW: Forever as Messenger-style chats. (Called CC Messenger before 2.1.0.)
 
 - Pop-up chat windows beside your chat box, or a full Messages view inside it (works with EllesmereUI's chat)
