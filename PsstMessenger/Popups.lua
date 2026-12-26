@@ -6,7 +6,7 @@
 local _, own = ...
 local S = own.S
 if not S then return end
-if S.ModuleRev then S:ModuleRev("MessengerPopups", 11) end
+if S.ModuleRev then S:ModuleRev("MessengerPopups", 12) end
 local UI, K, A, P = own.UI, own.K, own.A, own.P
 local PU = { wins = {}, order = {}, heads = {} }
 own.PU = PU
@@ -696,6 +696,11 @@ local function buildInbox()
     if name then PU.Open(name, { focus = true }) end
   end)
   search.onChange = function() if f:IsShown() then PU.RenderInbox() end end
+  -- (2.2.2) Esc closes the inbox (in its search box too; with no box focused the game hides frames
+  -- listed in UISpecialFrames)
+  search.edit:SetScript("OnEscapePressed", function(self) self:ClearFocus(); PU.ToggleInbox(false) end)
+  if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, "CCMsgr_Inbox") end
+  f:HookScript("OnHide", function(self) self.closing = nil end)
   f.search = search
   -- your contacts, round pictures (online first); + adds one
   f.ctL = K.Text(f, 11, C.muted); f.ctL:SetPoint("TOPLEFT", search, "BOTTOMLEFT", 0, -8); f.ctL:SetText("Contacts")

@@ -9,7 +9,7 @@
 local _, own = ...
 local S = own.S
 if not S then return end
-if S.ModuleRev then S:ModuleRev("MessengerFind", 4) end
+if S.ModuleRev then S:ModuleRev("MessengerFind", 5) end
 local UI, K, A, P = own.UI, own.K, own.A, own.P
 local F = {}
 own.F = F
@@ -179,6 +179,8 @@ local function build()
     if name then self:SetText(""); self:ClearFocus(); F.Toggle(false); S:ShowMessenger(name) end
   end)
   search.onChange = function() F.Render() end
+  -- (2.2.2) Esc closes the panel (in the name box too)
+  search.edit:SetScript("OnEscapePressed", function(self) self:ClearFocus(); F.Toggle(false) end)
   f.search = search
   -- services
   f.svcL = K.Text(f, 11, C.muted); f.svcL:SetPoint("TOPLEFT", search, "BOTTOMLEFT", 0, -10); f.svcL:SetText("Who offers...")
@@ -208,6 +210,12 @@ local function build()
   f.list:SetPoint("TOPLEFT", f.resL, "BOTTOMLEFT", -9, -6); f.list:SetPoint("BOTTOMRIGHT", -1, 8)
   f.rows = {}
   f.empty = K.Text(f.list.child, 11, C.dim); f.empty:SetPoint("TOP", 0, -14); f.empty:SetWidth(260); f.empty:SetWordWrap(true); f.empty:SetJustifyH("CENTER")
+  -- (2.2.2) Esc with no box focused closes it as well (the game hides frames listed in UISpecialFrames)
+  if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, "CCMsgr_Find") end
+  f:HookScript("OnHide", function(self)
+    self.closing = nil
+    if own.PU and own.PU.SetFindActive then own.PU.SetFindActive(false) end
+  end)
   return f
 end
 local function row(i)
